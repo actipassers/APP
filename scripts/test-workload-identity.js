@@ -98,6 +98,8 @@ async function main() {
     const auth = createWorkloadIdentityAuth();
     assert.strictEqual(requests.length, 0, "token exchange must be lazy");
     assert.strictEqual(oidcCalls.length, 0, "OIDC must be read at token time");
+    const client = await auth.getClient();
+    assert.strictEqual(client.getServiceAccountEmail(), SERVICE_ACCOUNT);
 
     const first = await auth.getAccessToken();
     const second = await auth.getAccessToken();
@@ -127,7 +129,7 @@ async function main() {
     const impersonationRequest = requests[1];
     assert.strictEqual(
       impersonationRequest.url,
-      `https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/${encodeURIComponent(SERVICE_ACCOUNT)}:generateAccessToken`,
+      `https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/${SERVICE_ACCOUNT}:generateAccessToken`,
     );
     assert.strictEqual(
       impersonationRequest.headers.Authorization,

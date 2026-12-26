@@ -66,7 +66,7 @@ export function createWorkloadIdentityAuth(): GoogleAuth {
     requiredEnv("GCP_WORKLOAD_IDENTITY_POOL_PROVIDER_ID"),
   );
   const serviceAccountEmail = requiredEnv("GCP_SERVICE_ACCOUNT_EMAIL");
-  if (!/^[^\s/@]+@[^\s/@]+\.[^\s/@]+$/.test(serviceAccountEmail)) {
+  if (!/^[A-Za-z0-9._-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(serviceAccountEmail)) {
     throw new Error(
       "GCP_SERVICE_ACCOUNT_EMAIL must be a valid service-account email.",
     );
@@ -85,7 +85,7 @@ export function createWorkloadIdentityAuth(): GoogleAuth {
     audience: stsAudience,
     subject_token_type: SUBJECT_TOKEN_TYPE,
     token_url: STS_TOKEN_URL,
-    service_account_impersonation_url: `https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/${encodeURIComponent(serviceAccountEmail)}:generateAccessToken`,
+    service_account_impersonation_url: `https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/${serviceAccountEmail}:generateAccessToken`,
     subject_token_supplier: {
       getSubjectToken: () => getVercelOidcToken({ audience: oidcAudience }),
     },
