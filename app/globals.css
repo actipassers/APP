@@ -1,0 +1,29 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --font-poppins: "Poppins", system-ui, -apple-system, sans-serif;
+}
+
+html,
+body {
+  font-family: var(--font-poppins);
+}
+
+/* Keep Poppins consistent across native controls as well as the app UI. */
+*,
+*::before,
+*::after {
+  font-family: var(--font-poppins);
+}
+
+/* Visually hidden, but present in the form for bot detection. */
+.honeypot {
+  position: absolute;
+  left: -10000px;
+  top: auto;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}

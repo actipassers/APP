@@ -1,0 +1,27 @@
+import "@fontsource/poppins/300.css";
+import "@fontsource/poppins/400.css";
+import "@fontsource/poppins/500.css";
+import "@fontsource/poppins/600.css";
+import "@fontsource/poppins/700.css";
+import "./globals.css";
+import type { Metadata } from "next";
+
+export const metadata: Metadata = {
+  title: "APP — Membership & Passers Directory",
+  description:
+    "Official membership portal for program passers. Apply, pay, and access your digital ID.",
+};
+
+export default function RootLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  return (
+    <html lang="en">
+      <body className="font-sans bg-slate-50 text-slate-800 min-h-screen antialiased">
+        {children}
+      </body>
+    </html>
+  );
+}

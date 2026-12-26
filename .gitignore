@@ -1,0 +1,23 @@
+# dependencies
+node_modules/
+
+# Next.js build output
+.next/
+out/
+
+# local environment / credentials (keep only the blank template)
+.env*
+!.env.example
+
+# logs and caches
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+*.tsbuildinfo
+next-env.d.ts
+
+# generated artifacts
+.DS_Store
+public/PLAN.pdf
+PLAN-visual.png
+PLAN.html
