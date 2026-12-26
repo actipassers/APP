@@ -2,6 +2,9 @@
   "name": "app-membership",
   "version": "0.1.0",
   "private": true,
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
@@ -9,11 +12,14 @@
     "lint": "next lint",
     "test:membership": "node scripts/test-membership.js",
     "test:security": "node scripts/test-security.js",
-    "test:proof-upload": "node scripts/test-proof-upload.js"
+    "test:proof-upload": "node scripts/test-proof-upload.js",
+    "test:wif": "node scripts/test-workload-identity.js"
   },
   "dependencies": {
     "@fontsource/poppins": "^6.0.0",
+    "@vercel/oidc": "^6.0.8",
     "csv-parse": "^7.0.3",
+    "google-auth-library": "^9.15.1",
     "googleapis": "^144.0.0",
     "next": "^14.2.35",
     "next-auth": "^4.24.15",

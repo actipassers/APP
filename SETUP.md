@@ -17,17 +17,53 @@ In **APIs & Services → Library**, enable **Google Sheets API** and **Google Dr
 - Open **Credentials → Create Credentials → OAuth client ID** and choose **Web application**.
 - Add these authorized redirect URIs:
   - Local: `http://localhost:3000/api/auth/callback/google`
-  - Production: `https://<your-vercel-domain>/api/auth/callback/google`
+  - Production: `https://acti-control-center.vercel.app/api/auth/callback/google`
 - Copy the **Client ID** and **Client Secret** into `.env.local` as
   `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
 
-## 4. Service Account (server-side Sheets + Drive access)
-- Create a **Service Account** under **Credentials**.
-- Create and download its **JSON key**.
-- Put the entire JSON value in `GOOGLE_SERVICE_ACCOUNT_JSON`.
-- Optionally create an **API key** for `GOOGLE_SHEETS_API_KEY`; it is only a
-  fallback for reading a shared import sheet. Public/published links also work
-  through Google's public sheet endpoints.
+## 4. Keyless backend identity (Service Account + WIF)
+
+The backend no longer reads `GOOGLE_SERVICE_ACCOUNT_JSON`. It exchanges
+Vercel's short-lived OIDC token through **Google Workload Identity
+Federation (WIF)** and impersonates a service account for Sheets and Drive.
+No service-account JSON key or private key is needed. Do not bypass the
+organization policy that disables service-account key creation.
+
+A Google Cloud administrator must configure and approve these resources:
+
+1. Enable **IAM**, **Security Token Service**, and **IAM Credentials** APIs;
+   keep **Google Sheets API** and **Google Drive API** enabled.
+2. Reuse the approved existing service account, or have an administrator create
+   a dedicated one. Never create or download a key for it.
+3. Create or reuse a **Workload Identity Pool** and an **OIDC provider**. Use the
+   Vercel issuer that matches the project's issuer mode: team mode uses
+   `https://oidc.vercel.com/[TEAM_SLUG]`; global mode uses
+   `https://oidc.vercel.com`. Map `google.subject` to `assertion.sub`.
+   Select **Default audience** (recommended). A custom-audience token always
+   uses the team issuer, even when the project uses global issuer mode.
+4. On the target service account, grant **Workload Identity User**
+   (`roles/iam.workloadIdentityUser`) to the specific Vercel project/environment
+   principal(s), not to the whole pool. Use separate preview and production
+   trust policies where appropriate. The console's **Grant access using Service
+   Account impersonation** flow can create this binding.
+5. Give that service account access to the master Sheet and proof Drive folder
+   as **Editor**, or grant equivalent least-privilege resource access. Do not
+   make proof files public.
+6. Add the resulting non-secret values to Vercel as `GCP_PROJECT_NUMBER`,
+   `GCP_SERVICE_ACCOUNT_EMAIL`, `GCP_WORKLOAD_IDENTITY_POOL_ID`, and
+   `GCP_WORKLOAD_IDENTITY_POOL_PROVIDER_ID`. `GCP_PROJECT_ID` is optional for
+   this app. `GCP_AUDIENCE` is optional: set it only when the provider's
+   details show a default-audience URL different from the automatically derived
+   `https://iam.googleapis.com/projects/.../providers/...` value.
+
+Vercel injects its OIDC token automatically; do not put a token in `.env` or
+Vercel environment variables. Local backend calls require Vercel's development
+OIDC setup, or can be tested through a Vercel deployment.
+
+Optionally create an **API key** for `GOOGLE_SHEETS_API_KEY`; it is only a
+fallback for reading a shared import sheet. Public/published links also work
+through Google's public sheet endpoints. An API key cannot authorize private
+master-Sheet writes or Drive uploads.
 
 ## 5. Master Sheet + Drive folder
 - Create a Google Sheet and copy its ID from
@@ -47,9 +83,15 @@ In **APIs & Services → Library**, enable **Google Sheets API** and **Google Dr
 
 ## 6. NextAuth and public URLs
 - `NEXTAUTH_SECRET`: a long random string, for example
-  `openssl rand -base64 32`.
-- `NEXTAUTH_URL`: `http://localhost:3000` locally; your Vercel domain in production.
-- `PUBLIC_BASE_URL`: your public domain, used to make scannable QR links.
+  `openssl rand -base64 32`. Verify that it is present in Vercel without
+  displaying its value.
+- `NEXTAUTH_URL`: `http://localhost:3000` locally;
+  `https://acti-control-center.vercel.app` in production.
+- `PUBLIC_BASE_URL`: `https://acti-control-center.vercel.app` in production,
+  used to make scannable QR links.
+- Verify that `GOOGLE_CLIENT_SECRET` is present and readable by the server-side
+  NextAuth route without exposing its value. This OAuth secret is separate from
+  the keyless backend WIF identity.
 - `GOOGLE_FORM_URL` (optional): an existing Google Form URL for the testimonial
   survey fallback. The built-in testimonial field works without it.
 
@@ -94,5 +136,9 @@ columns or data rows.
 
 ## Deploy (Vercel)
 Import the repository into Vercel and add the same environment variables under
-**Project → Settings → Environment Variables**. Push to the current branch and
-Vercel will deploy automatically; no manual code upload to Blogger is needed.
+**Project → Settings → Environment Variables**. The WIF helper requires
+**Node.js 22 or newer**, declared in `package.json`; keep the Vercel project's
+Node runtime at 22 or newer. Push to the current branch and Vercel will deploy
+automatically; no manual code upload to Blogger is needed. A successful
+deployment does not prove Google access: run a
+Sheet read/write and a test Drive upload only after the WIF/IAM setup above.

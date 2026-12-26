@@ -45,7 +45,8 @@ reference.
 - `npm run test:membership` — renewal date, timezone, and 24-month rules
 - `npm run test:security` — password hashing, access tokens, and public payload redaction
 - `npm run test:proof-upload` — last-name/program/batch filenames and nested Drive paths
-- `npm run lint` and `npm run build`
+- `npm run test:wif` — mocked Vercel OIDC → Google STS → service-account token exchange
+- `npm run lint`, `npx tsc --noEmit`, and `npm run build`
 
 ## Adding an admin
 Add a row to the `admins` tab of the master sheet: `email, role` (role=admin).

@@ -19,9 +19,9 @@ import {
   DEFAULT_RENEWAL_MONTHS,
 } from "../membership";
 import { hashPassword, verifyPassword } from "../password";
+import { createWorkloadIdentityAuth } from "./workload-identity";
 
 const SHEET_ID = process.env.GOOGLE_SHEET_ID || "";
-const SERVICE_JSON = process.env.GOOGLE_SERVICE_ACCOUNT_JSON || "";
 const API_KEY = process.env.GOOGLE_SHEETS_API_KEY || "";
 
 const TABS = {
@@ -146,30 +146,11 @@ const LEGACY_HEADERS: Record<string, string[]> = {
 
 type Row = Record<string, string>;
 
-let _auth: any = null;
+let _auth: ReturnType<typeof createWorkloadIdentityAuth> | null = null;
 const knownTabs = new Set<string>();
 
-function serviceAccountCredentials() {
-  if (!SERVICE_JSON) {
-    throw new Error("GOOGLE_SERVICE_ACCOUNT_JSON is not configured.");
-  }
-  try {
-    return JSON.parse(SERVICE_JSON);
-  } catch {
-    // Some hosting providers store a JSON key with escaped newlines.
-    return JSON.parse(SERVICE_JSON.replace(/\\n/g, "\n"));
-  }
-}
-
 function googleAuth() {
-  if (_auth) return _auth;
-  _auth = new google.auth.GoogleAuth({
-    credentials: serviceAccountCredentials(),
-    scopes: [
-      "https://www.googleapis.com/auth/spreadsheets",
-      "https://www.googleapis.com/auth/drive",
-    ],
-  });
+  if (!_auth) _auth = createWorkloadIdentityAuth();
   return _auth;
 }
 

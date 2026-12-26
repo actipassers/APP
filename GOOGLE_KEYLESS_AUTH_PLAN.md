@@ -1,211 +1,170 @@
-# Google Sheets + Drive: keyless authentication plan
+# Google Sheets + Drive: keyless authentication
 
-> **Status: proposal only.** This document does not authorize or implement a
-> backend change. No code, credentials, Google resources, or Supabase resources
-> have been changed as part of this plan.
+> **Status: implemented in the working tree; live deployment is blocked pending
+> Google IAM/resource configuration and Vercel environment values.** Local
+> mocked tests and the production build pass. No live Google token exchange,
+> Sheet/Drive operation, OAuth callback, or deployed HTTP smoke test has been
+> verified.
 
 ## Fixed goal
 
 Keep the application architecture as **Google Sheets for structured data and
 Google Drive for proof-of-payment files**. Supabase is not the application
-database or storage backend, and no Supabase migration is part of this plan.
+database or storage backend, and no Supabase migration is part of this work.
 
 - A proof-of-payment JPG, PNG, WebP, or PDF is uploaded to **Google Drive**.
-- The `payments` Sheet row stores metadata/reference only: `payment_id`,
-  `application_id`, `email`, `drive_file_id`, `file_url`, `status`,
-  `reviewed_by`, and `reviewed_at`.
-- The photo/PDF binary is never stored in a Sheet row or database blob.
+- The `payments` Sheet row stores metadata/reference only, including
+  `payment_id`, `application_id`, `email`, `drive_file_id`, `file_url`,
+  `status`, `reviewed_by`, `reviewed_at`, and `batch`.
+- Proof binaries are never stored in a Sheet row or database blob.
 - Google sign-in for application users remains separate from the server's
   authorization to read/write Sheets and Drive.
 
-## Current blocker
+## Decision and history
 
-`lib/google/sheets.ts` currently creates its Google API client from
-`GOOGLE_SERVICE_ACCOUNT_JSON`, and `lib/google/drive.ts` reuses that client.
-The organization policy `iam.disableServiceAccountKeyCreation` prevents
-creating a service-account key. That policy must not be bypassed.
+On 2026-12-26, Google Cloud reported that service-account key creation was
+disabled by organization policy `iam.disableServiceAccountKeyCreation`. No JSON
+key was created or shared, and the policy was not bypassed. The earlier idea of
+adding a JSON key directly to the Vercel dashboard was superseded when the user
+explicitly chose **service account + Workload Identity Federation (WIF)** and
+then approved **WIF implementation**.
 
-The OAuth client used for **Sign in with Google** does not, by itself, give the
-server permission to access the private master Sheet or Drive folder. An API
-key also cannot substitute for authorized access to private Sheet/Drive data.
+The approved route is keyless WIF through a service account. It does not create
+or require a service-account JSON key. Google Cloud administrator setup is still
+required; WIF is not a guaranteed workaround for Sheets/Drive permissions.
 
-## Discovery checkpoint — 2026-12-26
+## Implemented adapter
 
-Confirmed through read-only inspection:
+- `lib/google/workload-identity.ts` creates a `GoogleAuth` backed by
+  `ExternalAccountClient`/`IdentityPoolClient` and a programmatic subject-token
+  supplier. It does not parse `GOOGLE_SERVICE_ACCOUNT_JSON`.
+- `lib/google/sheets.ts` lazily creates that auth object behind the existing
+  `getGoogleAuth()` interface. `lib/google/drive.ts` continues to reuse the same
+  interface.
+- `@vercel/oidc` obtains Vercel's OIDC token only when Google auth needs to
+  refresh a token. It is not read during module initialization.
+- The Google STS audience is
+  `//iam.googleapis.com/projects/<project-number>/locations/global/workloadIdentityPools/<pool-id>/providers/<provider-id>`.
+- The Vercel custom-audience exchange uses the equivalent
+  `https://iam.googleapis.com/...` URL by default. `GCP_AUDIENCE` can override
+  it with the exact default-audience URL shown in the Google provider details.
+- The federated token is exchanged through
+  `https://iamcredentials.googleapis.com/.../generateAccessToken` for the
+  configured service account. Google auth caches the resulting short-lived
+  access token and refreshes it when needed.
+- The required backend settings are `GCP_PROJECT_NUMBER`,
+  `GCP_SERVICE_ACCOUNT_EMAIL`, `GCP_WORKLOAD_IDENTITY_POOL_ID`, and
+  `GCP_WORKLOAD_IDENTITY_POOL_PROVIDER_ID`. `GCP_PROJECT_ID` is optional for
+  this app's Sheets/Drive calls. Vercel injects its OIDC token automatically;
+  do not store that token in source, `.env`, or chat.
+- `package.json` requires Node.js 22 or newer for `@vercel/oidc`. The connected
+  Vercel project reports Node 26.x, which satisfies this requirement.
 
-- The existing **ACTIAPP Web application** OAuth client exists.
-- The visible authorized JavaScript origin is `http://localhost:3000`.
-- The visible authorized redirect URI is
-  `http://localhost:3000/api/auth/callback/google`, which is the current
-  NextAuth Google sign-in callback, not a separate backend Sheets/Drive flow.
-- The user has a client secret locally. It was not requested, collected, or
-  stored by the agent; it must remain server-side and must never be committed
-  or pasted into chat.
-- Google Drive and Google Sheets connector credentials validate successfully.
-  The connected Sheets account currently sees no accessible spreadsheets; this
-  does not prove that a master Sheet does not exist elsewhere.
-- A linked Vercel project was found. Project-level and team-shared environment
-  variable lists returned empty; local application environment variables are
-  also missing. No secret values were decrypted or read.
-- The available connectors cannot inspect Google Cloud OAuth consent screens,
-  OAuth-client permissions, or organization IAM policy.
+NextAuth Google sign-in still separately uses `GOOGLE_CLIENT_ID` and
+`GOOGLE_CLIENT_SECRET`. The WIF adapter does not replace or expose that OAuth
+client secret.
 
-Still required before implementation:
+## Google/Vercel configuration still required
 
-- OAuth consent-screen status and required Sheets/Drive scopes.
-- Test-user or other authorization status for the dedicated Google account.
-- The exact production and backend authorization redirect URIs.
-- Authorization and sharing of the master Sheet and proof Drive folder with
-  the selected account, without making proof files public.
+No Google pool, provider, service-account key, IAM binding, or Vercel WIF
+environment variable was created by the adapter implementation. An
+administrator must complete the following before live deployment:
 
-No code, Google resource, Vercel configuration, or Supabase resource was
-changed during this discovery checkpoint.
+1. Confirm or create a dedicated Workload Identity Pool and OIDC provider with
+   the approval required by the Google organization. Use the Vercel issuer
+   matching the project's issuer mode: team mode uses
+   `https://oidc.vercel.com/[TEAM_SLUG]`; global mode uses
+   `https://oidc.vercel.com`. Map `google.subject` to `assertion.sub` and select
+   **Default audience** (recommended). A custom-audience token always uses the
+   team issuer, even when the project uses global issuer mode.
+2. Enable the IAM, Security Token Service, and IAM Credentials APIs with the
+   required administrator approval. Keep Sheets and Drive APIs enabled.
+3. Reuse the approved service account, or have an administrator create a
+   dedicated one. Never create/download a key for it.
+4. Grant `roles/iam.workloadIdentityUser` on the target service account only to
+   specific Vercel project/environment principals, not to the whole pool. Use
+   separate preview and production trust policies where appropriate. The
+   console's **Grant access using Service Account impersonation** flow can create
+   this binding.
+5. Give the service account least-privilege access to the existing master Sheet
+   and Drive folder. Do not make proof files public or move existing resources.
+6. Add the non-secret Google resource values to Vercel using the names above.
+   Do not invent IDs; copy them from the Google provider/service-account
+   details. Add `GCP_AUDIENCE` only if the provider's exact default-audience URL
+   differs from the derived value.
 
-## Selected approach — service account + Workload Identity Federation
+The connected Vercel project currently reports OIDC enabled in team-issuer mode
+with issuer `https://oidc.vercel.com/acti5`. Its production OIDC subject is
+`owner:acti5:project:acti-control-center:environment:production`; the preview
+subject uses `environment:preview`. These values must match the Google provider
+and IAM trust configuration. The WIF `GCP_*` variables are not currently present
+in the project metadata.
 
-On 2026-12-26, the user selected the **service account + Workload Identity
-Federation** route (referred to as “A” in the latest decision). This is a
-planning selection only; it does not authorize creating a pool/provider,
-granting IAM roles, or changing application code.
+## Verification completed
 
-Vercel metadata confirms that OIDC token configuration is enabled in team
-issuer mode. Vercel's GCP guide describes exchanging Vercel OIDC tokens through
-a Google Workload Identity Pool/provider and impersonating a service account
-without a service-account key:
-https://vercel.com/docs/oidc/gcp
+The following all exited successfully after the adapter change:
 
-Google recommends granting access to specific external identities rather than
-all-pool principals:
-https://docs.cloud.google.com/iam/docs/best-practices-for-using-workload-identity-federation
+- `npm run test:proof-upload`
+- `npm run test:membership`
+- `npm run test:security`
+- `npm run test:wif` — mocked Vercel OIDC → Google STS → service-account
+  impersonation, including lazy lookup, audience/scope assertions, and caching
+- `npm run lint`
+- `npx tsc --noEmit`
+- `npm run build`
 
-Required setup, in order:
+A local production-server smoke test with a throwaway local NextAuth secret
+returned 200 for `/`, `/login`, `/api/auth/session`, `/api/csrf`, and
+`/directory`; `/dashboard` returned 307 and unauthenticated POST `/api/payments`
+returned 401. This is not a live Google integration test.
 
-1. Confirm whether a Workload Identity Pool/provider already exists; obtain
-   approval before creating one.
-2. Verify required Google Cloud APIs and permissions; do not enable them
-   without approval.
-3. Reuse the existing service account; never create or download a key.
-4. Configure the OIDC provider with the Vercel issuer/audience and
-   `google.subject=assertion.sub`.
-5. Grant `roles/iam.workloadIdentityUser` only to specific Vercel
-   project/environment principals, with separate preview and production trust
-   policies.
-6. Grant least-privilege Sheets/Drive access to the service account or share
-   the master Sheet/folder with it. The Policy Analyzer query returned no
-   roles/permissions, so access is not currently verified.
-7. Implement a server-side external-account authentication adapter and tests
-   only after separate code approval.
-8. Validate token exchange, Sheet reads/writes, Drive proof uploads,
-   metadata-only payment rows, and the existing security/membership suites.
+Still required after configuration: real Vercel OIDC token exchange, a Sheet
+read/write, a test Drive upload, the production Google OAuth callback, and a
+successful deployed HTTP smoke test. Do not treat mocked tests or a READY
+deployment as proof of those operations.
 
-Current blockers: WIF pool/provider existence is unconfirmed, Policy Analyzer
-returned no roles/permissions, Sheet/Drive sharing is unverified, and app
-environment variables are missing.
+## Preserved application and security behavior
 
-## Options to evaluate
+- Drive uploads continue to use `<program_code>/<batch>/` beneath
+  `GOOGLE_DRIVE_FOLDER_ID`. Server-side filenames currently use
+  `LASTNAME_PROGRAM_BATCH.ext`; unresolved missing batches are blocked. The
+  exact separator, duplicate-last-name handling, and legacy missing-batch policy
+  remain unconfirmed and are not changed by this authentication work.
+- Sheets remains the structured metadata store; Drive remains the non-public
+  proof-binary store. Existing Google resources must be reused.
+- Membership Information page access retains the optional password, scrypt hash
+  only, locked-props/RSC redaction, CSRF/honeypot unlock, signed HttpOnly cookie
+  with an eight-hour lifetime, server-side expiry/replay rejection, and
+  invalidation after password changes.
+- Draft/default profiles, published `/p/[qr_token]` pages, confirmed soft
+  deletion, and 24-month Asia/Manila renewals are unchanged.
+- Existing admin authorization, CSRF, honeypot, and password-redaction behavior
+  is unchanged.
 
-### Option 1. User-authorized OAuth for the server backend
+## Vercel settings to verify securely
 
-This is the first option to investigate **if the existing Google project and
-authorized Google account permit it**. It avoids a service-account JSON key,
-but it is not secret-free: an OAuth client secret and a refresh token may still
-be required.
-
-1. Use a separately controlled OAuth client and a one-time backend
-   authorization flow. Do not confuse this with the public NextAuth sign-in
-   flow or reuse a user's browser session as a backend credential.
-2. A specifically authorized Google account must have the required access to
-   the master Sheet and Drive folder. A personal project/account is not
-   approved by this plan.
-3. Request only the scopes needed after checking the actual API operations.
-   Request offline access only for the server flow, and handle the refresh
-   token according to Google's OAuth rules.
-4. Store the refresh token only in an approved server-side secret store or
-   encrypted server configuration. Never commit it, log it, or send it to the
-   browser.
-5. Refresh short-lived access tokens automatically and handle expiration,
-   revocation, and re-authorization. Google Workspace policy may restrict
-   sensitive or restricted scopes and may still require administrator action.
-
-**Advantage:** no service-account key file.
-**Limitations:** OAuth consent, client credentials, refresh-token lifecycle,
-and possible Workspace admin restrictions remain.
-
-### Option 2. Service account + Workload Identity Federation
-
-Workload Identity Federation can exchange an external OIDC identity for
-short-lived Google credentials without creating a service-account key. It may
-optionally use service-account impersonation when an API requires that identity.
-
-This is **not a guaranteed workaround** for Sheets/Drive. It requires a
-Workload Identity Pool/provider, identity mappings, IAM grants, and possibly a
-service account and Service Account Credentials/API access. Those permissions
-may require the organization administrator. The organization policy and the
-actual Sheets/Drive API support must be checked before choosing this route.
-
-**Advantage:** short-lived credentials and no service-account key file.
-**Limitations:** more Google Cloud/IAM setup, and it may still require admin
-approval. No policy bypass is included.
-
-### Not a solution by itself: an API key
-
-`GOOGLE_SHEETS_API_KEY` may remain an optional fallback for a specifically
-public/shared import Sheet. It must not be treated as a replacement for
-authorized private Sheet writes or Drive uploads.
-
-## Proposed sequence
-
-1. **Inventory only:** identify what permissions and OAuth resources already
-   exist in the authorized Google project. Do not print or copy secrets.
-2. **Check option A first:** determine whether user-authorized OAuth is
-   permitted for the existing organization project/account. Obtain explicit
-   approval before creating or using any personal project/account.
-3. **If option A is not permitted:** record the exact IAM/organization-policy
-   permissions needed to evaluate option B. Do not attempt to bypass the
-   policy or create keys.
-4. **After a separate implementation approval:** add an authentication
-   adapter behind the existing Sheets/Drive helper interface. Keep the current
-   application routes and data model intact unless a separate change is
-   requested.
-5. **Validate before deployment:** test Sheet reads/writes, proof upload to a
-   test Drive folder, metadata-only payment rows, token refresh/revocation,
-   Vercel environment configuration, and the existing security/membership
-   test suites.
-
-## Implementation guardrails for the later approved change
-
-- No service-account private key may be committed or required by the chosen
-  keyless path.
-- No credentials or refresh tokens may appear in source code, `.env` files
-  committed to Git, browser payloads, or logs.
-- Keep Drive as the only location for proof file binaries; keep Sheets as
-  metadata/reference only.
-- Do not migrate data to Supabase, create Supabase storage, or use a personal
-  Google project/account without separate explicit approval.
-- Preserve the existing admin authorization, CSRF, honeypot, scrypt password
-  hashing, signed HttpOnly access cookie, and locked-profile payload redaction.
-- Live Google integration remains unverified until valid application
-  credentials and permissions are configured and tested.
-
-## Decision gates before implementation
-
-- Is user-authorized OAuth allowed in the existing organization Google
-  project/account?
-- If not, are the required Workload Identity/IAM permissions available without
-  changing organization policy?
-- Which exact Google account/project and Sheet/Drive resources are authorized
-  for testing?
-
-Until those gates are answered, the correct next action is **configuration and
-permission discovery only**, not a code migration.
+- Production `NEXTAUTH_URL` is configured as
+  `https://acti-control-center.vercel.app`.
+- The production Google OAuth callback must be
+  `https://acti-control-center.vercel.app/api/auth/callback/google`.
+- `PUBLIC_BASE_URL` was verified in Production as
+  `https://acti-control-center.vercel.app`; only that public URL was decrypted.
+- `NEXTAUTH_SECRET` has a sensitive metadata entry, but its value was not
+  decrypted. Verify its presence/strength in the Vercel dashboard without
+  displaying it.
+- `GOOGLE_CLIENT_SECRET` remains flagged `readable-secret` by Vercel metadata.
+  It was not decrypted or changed. Review/rotate or change its visibility through
+  the dashboard as appropriate; do not paste it into chat or source control.
 
 ## References
 
-- Google OAuth web-server flow and offline access:
-  https://developers.google.com/identity/protocols/oauth2/web-server
-- Google OAuth scopes:
-  https://developers.google.com/identity/protocols/oauth2/scopes
-- Workload Identity Federation overview:
-  https://cloud.google.com/iam/docs/workload-identity-federation
-- Service-account key creation and organization policy:
-  https://docs.cloud.google.com/iam/docs/keys-create-delete
+- Vercel GCP OIDC guide:
+  https://vercel.com/docs/oidc/gcp
+- Vercel OIDC reference:
+  https://vercel.com/docs/oidc/reference
+- Google service-account impersonation:
+  https://docs.cloud.google.com/iam/docs/service-account-impersonation
+- Google WIF credential configuration and grants:
+  https://cloud.google.com/iam/docs/workload-download-cred-and-grant-access
+- Google WIF best practices:
+  https://cloud.google.com/iam/docs/best-practices-for-using-workload-identity-federation
