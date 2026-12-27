@@ -175,4 +175,16 @@ const lockedPasser = publicProfile.toPublicPasser(
 assert.strictEqual(Object.hasOwn(lockedPasser, "status"), false);
 assert.strictEqual(JSON.stringify(lockedPasser).includes("member"), false);
 
+const authUtils = loadTs("lib/auth-utils.ts");
+assert.strictEqual(
+  authUtils.getGoogleCallbackUrl("https://example.com/"),
+  "https://example.com/api/auth/callback/google",
+);
+assert.strictEqual(
+  authUtils.getGoogleCallbackUrl("http://localhost:3000/some/path"),
+  "http://localhost:3000/api/auth/callback/google",
+);
+assert.strictEqual(authUtils.getGoogleCallbackUrl(""), "");
+assert.strictEqual(authUtils.getGoogleCallbackUrl("javascript:alert(1)"), "");
+
 console.log("security tests: all passed");

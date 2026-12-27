@@ -8,7 +8,14 @@ export async function getSession() {
     "GOOGLE_CLIENT_ID",
     "GOOGLE_CLIENT_SECRET",
   ];
-  if (required.some((name) => !process.env[name])) return null;
+  const missing = required.filter((name) => !process.env[name]);
+  if (missing.length > 0) {
+    if (process.env.NODE_ENV === "production") {
+      // Log variable names only; never log credentials or their values.
+      console.error(`ACTI auth configuration missing: ${missing.join(", ")}`);
+    }
+    return null;
+  }
 
   try {
     return await getServerSession(authOptions);

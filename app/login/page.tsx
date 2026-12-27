@@ -1,8 +1,10 @@
 import Link from "next/link";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import Brand from "@/components/Brand";
 import SignInButton from "@/components/SignInButton";
 import { getSession } from "@/lib/session";
+import { getGoogleCallbackUrl } from "@/lib/auth-utils";
 
 export const dynamic = "force-dynamic";
 
@@ -57,12 +59,21 @@ export default async function Login({
     redirect(session.user.role === "admin" ? "/admin/import" : "/dashboard");
   }
 
+  const requestHeaders = headers();
+  const host =
+    requestHeaders.get("x-forwarded-host") || requestHeaders.get("host");
+  const protocol = requestHeaders.get("x-forwarded-proto") || "http";
+  const baseUrl = host ? `${protocol}://${host}` : process.env.NEXTAUTH_URL || "";
+  const googleCallbackUrl = getGoogleCallbackUrl(baseUrl);
+  const isOAuthError =
+    searchParams.error === "OAuthCallback" ||
+    searchParams.error === "OAuthSignin";
+
   const error =
     searchParams.error === "AccessDenied" ||
     searchParams.error === "NotRegistered"
       ? "This Google account is not registered as a passer or admin. Ask your administrator to add your email first."
-      : searchParams.error === "OAuthCallback" ||
-        searchParams.error === "OAuthSignin"
+      : isOAuthError
         ? "We could not complete Google sign-in. If this is a preview or a new domain, its callback URL may need to be authorized in Google Cloud Console. Please try again or contact your administrator."
         : searchParams.error
           ? "We could not complete sign-in. Please try again."
@@ -156,6 +167,16 @@ export default async function Login({
                     className="mt-6 rounded-xl border border-red-200/30 bg-red-950/20 px-4 py-3 text-sm leading-6 text-red-100"
                   >
                     {error}
+                  </div>
+                )}
+
+                {isOAuthError && googleCallbackUrl && (
+                  <div className="mt-3 rounded-xl border border-teal-200/20 bg-white/5 px-4 py-3 text-xs leading-5 text-teal-50/75">
+                    <p className="font-semibold text-teal-100">Authorized redirect URI for this deployment</p>
+                    <code className="mt-1 block break-all text-teal-200">{googleCallbackUrl}</code>
+                    <p className="mt-1 text-teal-50/60">
+                      Add this exact URL under Google Cloud Console → APIs &amp; Services → Credentials → OAuth client → Authorized redirect URIs.
+                    </p>
                   </div>
                 )}
 

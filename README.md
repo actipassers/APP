@@ -65,7 +65,9 @@ reference.
   require a separately approved courier/email integration and provider details.
 - Google sign-in still requires the exact callback URL for each deployment to
   be authorized in Google Cloud Console; preview and production URLs are not
-  interchangeable.
+  interchangeable. The OAuth error screen displays the current deployment's
+  callback URI for verification. A plain GET to `/api/auth/signin/google` is
+  not a valid sign-in test; use the CSRF-protected sign-in button flow.
 
 ## Adding an admin
 Add a row to the `admins` tab of the master sheet: `email, role` (role=admin).
