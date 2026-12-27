@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 
 type BrandProps = {
@@ -13,33 +14,18 @@ export default function Brand({ inverse = false, className = "" }: BrandProps) {
       className={`inline-flex items-center gap-3 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-300 focus-visible:ring-offset-2 ${className}`}
     >
       <span
-        className={`grid h-10 w-10 place-items-center rounded-xl border shadow-sm ${
-          inverse
-            ? "border-white/20 bg-white/10 text-white"
-            : "border-teal-100 bg-teal-50 text-teal-800"
+        className={`grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-full border shadow-sm ${
+          inverse ? "border-white/30 bg-white" : "border-teal-100 bg-white"
         }`}
       >
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 40 40"
-          className="h-6 w-6"
-          fill="none"
-        >
-          <path
-            d="M8 29 20 9l12 20"
-            stroke="currentColor"
-            strokeWidth="3"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-          <path
-            d="M13 23h14M20 9v20"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            opacity="0.65"
-          />
-        </svg>
+        <Image
+          src="/acti-logo.jpg"
+          alt="ACTI official logo"
+          width={48}
+          height={48}
+          sizes="48px"
+          className="h-full w-full object-cover"
+        />
       </span>
       <span className="leading-none">
         <span

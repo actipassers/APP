@@ -25,6 +25,14 @@ body {
   background-size: 36px 36px;
 }
 
+/* A lighter texture for the public home page. */
+.bg-grid-light {
+  background-image:
+    linear-gradient(rgba(13, 89, 97, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(13, 89, 97, 0.04) 1px, transparent 1px);
+  background-size: 36px 36px;
+}
+
 /* Keep Poppins consistent across native controls as well as the app UI. */
 *,
 *::before,

@@ -9,7 +9,7 @@ import type { Metadata } from "next";
 export const metadata: Metadata = {
   title: "ACTI Control Center — Membership Portal",
   description:
-    "Official membership portal for program passers. Apply, pay, and access your digital ID.",
+    "Official membership portal for program passers. Apply, pay, and track your certificate and membership ID.",
 };
 
 export default function RootLayout({

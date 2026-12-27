@@ -16,8 +16,8 @@ const features = [
     description: "Keep payment proof organized and easy to review.",
   },
   {
-    title: "Access your digital ID",
-    description: "View your membership details when approved.",
+    title: "Track your certificate and membership ID",
+    description: "View your certificate and membership ID details when approved.",
   },
 ];
 
@@ -46,7 +46,7 @@ export default async function Login({
         className="pointer-events-none absolute -right-32 -top-32 h-96 w-96 rounded-full bg-teal-200/30 blur-3xl"
       />
       <div className="relative mx-auto flex min-h-screen max-w-7xl flex-col px-5 py-6 sm:px-8 lg:px-10">
-        <header className="flex items-center justify-between gap-4">
+        <header className="flex flex-wrap items-center justify-between gap-3">
           <Brand />
           <Link
             href="/"
@@ -77,8 +77,8 @@ export default async function Login({
                 <span className="mt-2 block text-teal-200">in one secure place.</span>
               </h1>
               <p className="mt-6 max-w-lg text-base leading-7 text-teal-50/75">
-                Apply for membership, manage your proof of payment, and access
-                your digital ID—all from one place.
+                Apply for membership, manage your proof of payment, and track
+                your certificate and membership ID—all from one place.
               </p>
 
               <div className="mt-10 space-y-5">
