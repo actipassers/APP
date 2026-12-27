@@ -26,9 +26,9 @@ const features = [
 function LockIllustration() {
   return (
     <div className="login-orb relative mx-auto grid h-52 w-52 place-items-center" aria-hidden="true">
-      <div className="absolute inset-0 rounded-full border border-teal-200/60" />
-      <div className="absolute inset-6 rounded-full border border-teal-200/50" />
-      <div className="absolute inset-12 rounded-full border border-teal-200/40" />
+      <div className="absolute inset-0 rounded-full border border-white/30" />
+      <div className="absolute inset-6 rounded-full border border-white/25" />
+      <div className="absolute inset-12 rounded-full border border-white/20" />
       <div className="login-lock relative grid h-28 w-28 place-items-center rounded-[2rem] border border-white">
         <svg
           viewBox="0 0 64 64"
@@ -94,35 +94,35 @@ export default async function Login({
 
       <div className="relative mx-auto flex min-h-[calc(100vh-3rem)] max-w-6xl items-center">
         <section className="login-card relative grid w-full overflow-hidden rounded-[2rem] border border-white/90 lg:grid-cols-[0.92fr_1.08fr]">
-          <div className="login-brand-panel relative hidden flex-col overflow-hidden border-r border-white/80 p-10 lg:flex">
+          <div className="login-brand-panel relative z-10 hidden flex-col overflow-hidden border-r border-white/20 p-10 lg:flex">
             <div aria-hidden="true" className="login-brand-gloss absolute inset-0" />
             <div className="relative z-10">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-teal-700/70">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-white/70">
                 ACTI Control Center
               </p>
             </div>
             <div className="relative z-10 my-auto py-10">
               <LockIllustration />
-              <p className="mt-8 text-[11px] font-semibold uppercase tracking-[0.24em] text-teal-700/70">
+              <p className="mt-8 text-[11px] font-semibold uppercase tracking-[0.24em] text-white/70">
                 Secure access
               </p>
-              <h1 className="mt-4 max-w-sm text-4xl font-bold leading-[1.08] tracking-[-0.045em] text-slate-900">
+              <h1 className="mt-4 max-w-sm text-4xl font-bold leading-[1.08] tracking-[-0.045em] text-white">
                 Your membership,
-                <span className="mt-2 block text-teal-700">in one secure place.</span>
+                <span className="mt-2 block text-white">in one secure place.</span>
               </h1>
-              <p className="mt-5 max-w-sm text-sm leading-6 text-slate-500">
+              <p className="mt-5 max-w-sm text-sm leading-6 text-white/75">
                 Apply for membership, upload your proof securely, and keep your
                 certificate and membership ID in one place.
               </p>
               <ul className="mt-6 space-y-3">
                 {features.map((feature, index) => (
                   <li key={feature.title} className="flex items-start gap-3">
-                    <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full border border-teal-200 bg-white/70 text-[10px] font-semibold text-teal-700 shadow-sm">
+                    <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full border border-white/30 bg-white/10 text-[10px] font-semibold text-white">
                       {index + 1}
                     </span>
                     <div>
-                      <p className="text-xs font-semibold text-slate-800">{feature.title}</p>
-                      <p className="mt-0.5 text-[11px] leading-5 text-slate-500">
+                      <p className="text-xs font-semibold text-white">{feature.title}</p>
+                      <p className="mt-0.5 text-[11px] leading-5 text-white/70">
                         {feature.description}
                       </p>
                     </div>
@@ -130,10 +130,10 @@ export default async function Login({
                 ))}
               </ul>
             </div>
-            <div className="relative z-10 flex items-center justify-between border-t border-teal-900/10 pt-5 text-[11px] text-slate-500">
+            <div className="relative z-10 flex items-center justify-between border-t border-white/20 pt-5 text-[11px] text-white/60">
               <span>ACTI Membership Portal</span>
               <span className="inline-flex items-center gap-2">
-                <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                <span className="h-2 w-2 rounded-full bg-teal-200" />
                 System protected
               </span>
             </div>
