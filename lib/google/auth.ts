@@ -27,8 +27,13 @@ export const authOptions: NextAuthOptions = {
         if (!role) return false;
         user.role = role;
         return true;
-      } catch {
+      } catch (error) {
         // Missing credentials or an unreachable sheet must not grant access.
+        // Log only the error message so runtime diagnosis does not expose secrets.
+        console.error(
+          "ACTI sign-in role lookup failed:",
+          error instanceof Error ? error.message : "Unknown error",
+        );
         return false;
       }
     },
@@ -40,7 +45,11 @@ export const authOptions: NextAuthOptions = {
       if (token.email && !token.role) {
         try {
           token.role = await roleFor(token.email);
-        } catch {
+        } catch (error) {
+          console.error(
+            "ACTI session role lookup failed:",
+            error instanceof Error ? error.message : "Unknown error",
+          );
           token.role = null;
         }
       }

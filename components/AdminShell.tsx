@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Brand from "./Brand";
 import SignOutButton from "./SignOutButton";
 
@@ -76,6 +76,19 @@ export default function AdminShell({
         pathname === link.href || pathname.startsWith(`${link.href}/`),
     )?.label || "Administration";
 
+  useEffect(() => {
+    setOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!open) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("keydown", closeOnEscape);
+    return () => document.removeEventListener("keydown", closeOnEscape);
+  }, [open]);
+
   const sidebar = (
     <div className="flex h-full flex-col bg-gradient-to-b from-[#0e90a2] via-[#0d8c9d] to-[#0c8899] text-white">
       <div className="border-b border-white/10 px-6 py-6">
@@ -145,6 +158,7 @@ export default function AdminShell({
       )}
 
       <aside
+        id="admin-sidebar"
         className={`fixed inset-y-0 left-0 z-40 w-72 transform transition-transform duration-200 md:sticky md:top-0 md:z-auto md:h-screen md:w-64 md:translate-x-0 ${
           open ? "translate-x-0" : "-translate-x-full"
         }`}
@@ -159,6 +173,7 @@ export default function AdminShell({
               type="button"
               aria-label={open ? "Close admin menu" : "Open admin menu"}
               aria-expanded={open}
+              aria-controls="admin-sidebar"
               onClick={() => setOpen((value) => !value)}
               className="rounded-lg p-2 text-slate-600 transition hover:bg-slate-100 md:hidden"
             >

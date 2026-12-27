@@ -1,14 +1,18 @@
+import { revalidatePath } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/session";
 import {
   getPasserByEmail,
   addApplication,
   listApplications,
+  listPayments,
+  updateApplicationTestimonial,
 } from "@/lib/google/sheets";
 import {
   isHoneypotTriggered,
   verifyCsrfRequest,
 } from "@/lib/http-security";
+import { canEditApplication } from "@/lib/workflow";
 
 export const dynamic = "force-dynamic";
 
@@ -52,5 +56,66 @@ export async function POST(request: NextRequest) {
     testimonial,
   });
 
+  revalidatePath("/dashboard");
+  revalidatePath("/admin/monitoring");
   return NextResponse.json({ application }, { status: 201 });
+}
+
+export async function PATCH(request: NextRequest) {
+  const session = await getSession();
+  if (!session?.user?.email) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  if (session.user.role === "admin") {
+    return NextResponse.json({ error: "Admins use the admin dashboard" }, { status: 403 });
+  }
+  if (!verifyCsrfRequest(request)) {
+    return NextResponse.json({ error: "Invalid CSRF token" }, { status: 403 });
+  }
+
+  const passer = await getPasserByEmail(session.user.email);
+  if (!passer) {
+    return NextResponse.json({ error: "Not a passer" }, { status: 403 });
+  }
+  const body = (await request.json().catch(() => ({}))) || {};
+  if (isHoneypotTriggered(body.website)) {
+    return NextResponse.json({ error: "Invalid request" }, { status: 400 });
+  }
+  const testimonial = typeof body.testimonial === "string" ? body.testimonial.trim() : "";
+  if (testimonial.length > 2000) {
+    return NextResponse.json({ error: "Testimonial is too long" }, { status: 400 });
+  }
+
+  const application = (await listApplications())
+    .filter((item) => item.email === passer.email)
+    .sort((a, b) => b.applied_at.localeCompare(a.applied_at))[0];
+  if (!application) {
+    return NextResponse.json({ error: "Apply first" }, { status: 404 });
+  }
+  const payments = await listPayments();
+  if (!canEditApplication(application, payments)) {
+    return NextResponse.json(
+      {
+        error:
+          "This application is already approved or has proof awaiting review. Please wait for the admin decision.",
+      },
+      { status: 409 },
+    );
+  }
+
+  try {
+    const updated = await updateApplicationTestimonial(
+      application.application_id,
+      testimonial,
+      passer.email,
+    );
+    revalidatePath("/dashboard");
+    revalidatePath("/admin/monitoring");
+    return NextResponse.json({ application: updated });
+  } catch (error) {
+    return NextResponse.json(
+      { error: error instanceof Error ? error.message : "Could not update application" },
+      { status: 400 },
+    );
+  }
 }

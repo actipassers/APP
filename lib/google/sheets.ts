@@ -9,6 +9,7 @@ import {
   Payment,
   Membership,
   RenewalLog,
+  ActivityLog,
   StudentPage,
   PageLog,
   StudentPageStatus,
@@ -32,6 +33,7 @@ const TABS = {
   admins: "admins",
   memberships: "memberships",
   renewal_logs: "renewal_logs",
+  activity_logs: "activity_logs",
   pages: "pages",
   page_logs: "page_logs",
   page_secrets: "page_secrets",
@@ -107,6 +109,19 @@ const HEADERS: Record<string, string[]> = {
     "new_valid_until",
     "period_months",
     "reason",
+    "created_at",
+  ],
+  activity_logs: [
+    "log_id",
+    "entity_type",
+    "entity_id",
+    "passer_id",
+    "email",
+    "actor_email",
+    "action",
+    "old_value",
+    "new_value",
+    "note",
     "created_at",
   ],
   pages: [
@@ -398,6 +413,87 @@ function renewalLogRow(log: RenewalLog): string[] {
   });
 }
 
+function toRenewalLog(row: Row): RenewalLog {
+  const period = Number.parseInt(text(row.period_months), 10);
+  return {
+    log_id: text(row.log_id),
+    membership_id: text(row.membership_id),
+    passer_id: text(row.passer_id),
+    email: text(row.email).toLowerCase(),
+    admin_email: text(row.admin_email).toLowerCase(),
+    old_valid_from: text(row.old_valid_from),
+    old_valid_until: text(row.old_valid_until),
+    new_valid_from: text(row.new_valid_from),
+    new_valid_until: text(row.new_valid_until),
+    period_months:
+      Number.isFinite(period) && period > 0 ? period : DEFAULT_RENEWAL_MONTHS,
+    reason: text(row.reason),
+    created_at: text(row.created_at),
+  };
+}
+
+function toActivityLog(row: Row): ActivityLog {
+  const rawType = text(row.entity_type).toLowerCase();
+  const entityType: ActivityLog["entity_type"] = [
+    "application",
+    "payment",
+    "passer",
+    "membership",
+  ].includes(rawType)
+    ? (rawType as ActivityLog["entity_type"])
+    : "application";
+  return {
+    log_id: text(row.log_id),
+    entity_type: entityType,
+    entity_id: text(row.entity_id),
+    passer_id: text(row.passer_id),
+    email: text(row.email).toLowerCase(),
+    actor_email: text(row.actor_email).toLowerCase(),
+    action: text(row.action),
+    old_value: text(row.old_value),
+    new_value: text(row.new_value),
+    note: text(row.note),
+    created_at: text(row.created_at),
+  };
+}
+
+function activityLogRow(log: ActivityLog): string[] {
+  return HEADERS.activity_logs.map((header) => {
+    const value = log[header as keyof ActivityLog];
+    return value == null ? "" : String(value);
+  });
+}
+
+async function writeActivityLog(input: {
+  entity_type: ActivityLog["entity_type"];
+  entity_id: string;
+  passer_id?: string;
+  email: string;
+  actor_email: string;
+  action: string;
+  old_value?: string;
+  new_value?: string;
+  note?: string;
+  created_at?: string;
+}): Promise<ActivityLog> {
+  const now = input.created_at || new Date().toISOString();
+  const log: ActivityLog = {
+    log_id: `AL_${randomUUID().replaceAll("-", "").slice(0, 12)}`,
+    entity_type: input.entity_type,
+    entity_id: input.entity_id,
+    passer_id: input.passer_id || "",
+    email: input.email.toLowerCase(),
+    actor_email: input.actor_email.toLowerCase(),
+    action: input.action,
+    old_value: text(input.old_value).trim().slice(0, 2000),
+    new_value: text(input.new_value).trim().slice(0, 2000),
+    note: text(input.note).trim().slice(0, 1000),
+    created_at: now,
+  };
+  await appendRows(TABS.activity_logs, [activityLogRow(log)]);
+  return log;
+}
+
 function toStudentPage(row: Row): StudentPage {
   const rawStatus = text(row.status).toLowerCase();
   const status: StudentPageStatus = ["draft", "published", "deleted"].includes(
@@ -530,6 +626,47 @@ export async function getPasserById(passerId: string): Promise<Passer | null> {
   return passer || null;
 }
 
+/** Correct a passer name while preserving the original value in the audit log. */
+export async function updatePasserName(
+  passerId: string,
+  fullName: string,
+  adminEmail: string,
+  reason = "Admin name correction",
+): Promise<Passer> {
+  const name = text(fullName).trim().replace(/\s+/g, " ");
+  if (
+    name.length < 2 ||
+    name.length > 200 ||
+    /[\u0000-\u001f\u007f]/.test(name)
+  ) {
+    throw new Error("Enter a valid full name between 2 and 200 characters.");
+  }
+  const rows = await readTab(TABS.passers);
+  const idx = rows.findIndex((row) => text(row.passer_id) === passerId);
+  if (idx < 0) throw new Error("Passer not found.");
+  const previous = toPasser(rows[idx]);
+  const updated: Passer = { ...previous, full_name: name };
+  await updateRow(
+    TABS.passers,
+    idx + 2,
+    HEADERS.passers.map((header) =>
+      text(updated[header as keyof Passer]),
+    ),
+  );
+  await writeActivityLog({
+    entity_type: "passer",
+    entity_id: passerId,
+    passer_id: passerId,
+    email: previous.email,
+    actor_email: adminEmail,
+    action: "passer.name_corrected",
+    old_value: previous.full_name,
+    new_value: name,
+    note: reason || "Admin name correction",
+  });
+  return updated;
+}
+
 export async function listPassers(): Promise<Passer[]> {
   return (await readTab(TABS.passers))
     .filter((row) => text(row.email).trim())
@@ -560,6 +697,20 @@ export async function getMembershipByEmail(
     (row) => row.email.toLowerCase() === normalized,
   );
   return membership || null;
+}
+
+export async function listRenewalLogs(limit = 100): Promise<RenewalLog[]> {
+  return (await readTab(TABS.renewal_logs))
+    .map(toRenewalLog)
+    .sort((a, b) => b.created_at.localeCompare(a.created_at))
+    .slice(0, Math.max(0, limit));
+}
+
+export async function listActivityLogs(limit = 200): Promise<ActivityLog[]> {
+  return (await readTab(TABS.activity_logs))
+    .map(toActivityLog)
+    .sort((a, b) => b.created_at.localeCompare(a.created_at))
+    .slice(0, Math.max(0, limit));
 }
 
 /**
@@ -637,6 +788,18 @@ export async function renewMembershipForPasser(
     created_at: now,
   };
   await appendRows(TABS.renewal_logs, [renewalLogRow(log)]);
+  await writeActivityLog({
+    entity_type: "membership",
+    entity_id: membership.membership_id,
+    passer_id: passer.passer_id,
+    email: passer.email,
+    actor_email: options.adminEmail,
+    action: previous ? "membership.renewed" : "membership.activated",
+    old_value: previous?.valid_until || "",
+    new_value: membership.valid_until,
+    note: log.reason,
+    created_at: now,
+  });
   await setPasserStatus(passer.email, "member");
 
   return { membership, previous, log };
@@ -1028,7 +1191,57 @@ export async function addApplication(a: {
       text(rec[header as keyof Application]),
     ),
   ]);
+  await writeActivityLog({
+    entity_type: "application",
+    entity_id: rec.application_id,
+    passer_id: rec.passer_id,
+    email: rec.email,
+    actor_email: rec.email,
+    action: "application.submitted",
+    new_value: rec.status,
+    note: "Membership application submitted",
+    created_at: rec.applied_at,
+  });
   return rec;
+}
+
+/** Update the editable testimonial without creating a duplicate application. */
+export async function updateApplicationTestimonial(
+  applicationId: string,
+  testimonial: string,
+  actorEmail: string,
+): Promise<Application> {
+  const rows = await readTab(TABS.applications);
+  const idx = rows.findIndex(
+    (row) => text(row.application_id) === applicationId,
+  );
+  if (idx < 0) throw new Error("Application not found.");
+  const previous = toApplication(rows[idx]);
+  const updated: Application = {
+    ...previous,
+    testimonial: text(testimonial).trim().slice(0, 2000),
+    // A new proof upload will move this back to submitted.
+    status: "pending",
+  };
+  await updateRow(
+    TABS.applications,
+    idx + 2,
+    HEADERS.applications.map((header) =>
+      text(updated[header as keyof Application]),
+    ),
+  );
+  await writeActivityLog({
+    entity_type: "application",
+    entity_id: applicationId,
+    passer_id: previous.passer_id,
+    email: previous.email,
+    actor_email: actorEmail,
+    action: "application.updated",
+    old_value: previous.status,
+    new_value: updated.status,
+    note: "Testimonial updated; ready for proof review",
+  });
+  return updated;
 }
 
 export async function setApplicationStatus(
@@ -1056,8 +1269,16 @@ export async function listPayments(): Promise<Payment[]> {
     .map(toPayment);
 }
 
+export async function getPaymentById(paymentId: string): Promise<Payment | null> {
+  const payment = (await listPayments()).find(
+    (item) => item.payment_id === paymentId,
+  );
+  return payment || null;
+}
+
 export async function addPayment(p: {
   application_id: string;
+  passer_id?: string;
   email: string;
   batch?: string;
   drive_file_id: string;
@@ -1078,6 +1299,17 @@ export async function addPayment(p: {
     HEADERS.payments.map((header) => text(rec[header as keyof Payment])),
   ]);
   await setApplicationStatus(p.application_id, "submitted");
+  const passer = p.passer_id ? null : await getPasserByEmail(p.email);
+  await writeActivityLog({
+    entity_type: "payment",
+    entity_id: rec.payment_id,
+    passer_id: p.passer_id || passer?.passer_id || "",
+    email: rec.email,
+    actor_email: rec.email,
+    action: "payment.submitted",
+    new_value: rec.status,
+    note: "Proof of payment uploaded for admin review",
+  });
   return rec;
 }
 
@@ -1085,6 +1317,7 @@ export async function updatePaymentStatus(
   payment_id: string,
   status: "approved" | "rejected",
   reviewer: string,
+  note = "",
 ) {
   const rows = await readTab(TABS.payments);
   const idx = rows.findIndex((row) => row.payment_id === payment_id);
@@ -1107,8 +1340,8 @@ export async function updatePaymentStatus(
     HEADERS.payments.map((header) => text(updated[header])),
   );
   await setApplicationStatus(row.application_id, status);
+  const passer = row.email ? await getPasserByEmail(row.email) : null;
   if (status === "approved" && row.email) {
-    const passer = await getPasserByEmail(row.email);
     if (passer) {
       await renewMembershipForPasser(passer, {
         adminEmail: reviewer,
@@ -1120,6 +1353,18 @@ export async function updatePaymentStatus(
   } else if (row.email) {
     await setPasserStatus(row.email, "imported");
   }
+  await writeActivityLog({
+    entity_type: "payment",
+    entity_id: payment_id,
+    passer_id: passer?.passer_id || "",
+    email: row.email,
+    actor_email: reviewer,
+    action: status === "approved" ? "payment.approved" : "payment.rejected",
+    old_value: text(row.status),
+    new_value: status,
+    note,
+    created_at: reviewedAt,
+  });
   return toPayment(updated);
 }
 

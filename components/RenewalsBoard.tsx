@@ -168,74 +168,62 @@ export default function RenewalsBoard({ rows }: { rows: RenewalBoardRow[] }) {
         </p>
       )}
 
-      <div className="overflow-x-auto rounded-xl border bg-white">
-        <table className="w-full min-w-[850px] text-sm">
-          <thead className="bg-slate-100 text-left">
-            <tr>
-              <th className="p-3 font-medium">Passer</th>
-              <th className="p-3 font-medium">Program</th>
-              <th className="p-3 font-medium">Valid until</th>
-              <th className="p-3 font-medium">Status</th>
-              <th className="p-3 font-medium">After renewal</th>
-              <th className="p-3 font-medium">Action</th>
-            </tr>
-          </thead>
-          <tbody>
-            {filteredRows.length === 0 && (
-              <tr>
-                <td colSpan={6} className="p-6 text-center text-slate-400">
-                  No passers match this view.
-                </td>
-              </tr>
-            )}
-            {filteredRows.map((row) => (
-              <tr key={row.passer.passer_id} className="border-t align-top">
-                <td className="p-3">
-                  <div className="font-medium">{row.passer.full_name}</div>
-                  <div className="text-xs text-slate-500">{row.passer.email}</div>
-                </td>
-                <td className="p-3">{row.passer.program_code}</td>
-                <td className="p-3">
-                  {row.membership?.valid_until
-                    ? formatMembershipDate(row.membership.valid_until)
-                    : "Not set"}
+      {filteredRows.length === 0 ? (
+        <div className="rounded-xl border border-dashed bg-white p-8 text-center text-sm text-slate-400">
+          No passers match this view.
+        </div>
+      ) : (
+        <div className="grid gap-4 md:grid-cols-2">
+          {filteredRows.map((row) => (
+            <article key={row.passer.passer_id} className="rounded-2xl border bg-white p-4 shadow-sm sm:p-5">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <h2 className="break-words font-semibold text-slate-900">{row.passer.full_name}</h2>
+                  <p className="mt-1 break-all text-xs text-slate-500">{row.passer.email}</p>
+                </div>
+                <span className={`inline-block rounded-full px-2.5 py-1 text-xs font-medium ${statusStyles[row.status]}`}>
+                  {statusLabels[row.status]}
+                </span>
+              </div>
+              <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
+                <div>
+                  <dt className="text-[10px] font-semibold uppercase text-slate-400">Program</dt>
+                  <dd className="mt-1 font-medium text-slate-700">{row.passer.program_code}</dd>
+                </div>
+                <div>
+                  <dt className="text-[10px] font-semibold uppercase text-slate-400">Valid until</dt>
+                  <dd className="mt-1 font-medium text-slate-700">
+                    {row.membership?.valid_until ? formatMembershipDate(row.membership.valid_until) : "Not set"}
+                  </dd>
                   {row.daysRemaining !== null && (
-                    <div className="mt-1 text-xs text-slate-400">
-                      {row.daysRemaining < 0
-                        ? `${Math.abs(row.daysRemaining)} days overdue`
-                        : `${row.daysRemaining} days left`}
-                    </div>
+                    <dd className="mt-1 text-xs text-slate-400">
+                      {row.daysRemaining < 0 ? `${Math.abs(row.daysRemaining)} days overdue` : `${row.daysRemaining} days left`}
+                    </dd>
                   )}
-                </td>
-                <td className="p-3">
-                  <span
-                    className={`inline-block rounded-full px-2 py-1 text-xs font-medium ${statusStyles[row.status]}`}
-                  >
-                    {statusLabels[row.status]}
-                  </span>
-                </td>
-                <td className="p-3">{formatMembershipDate(row.previewValidUntil)}</td>
-                <td className="p-3">
-                  <form onSubmit={(event) => renew(event, row)}>
-                    <Honeypot />
-                    <button
-                      type="submit"
-                      disabled={busyId === row.passer.passer_id}
-                      className="btn-primary rounded-lg px-4 py-2 text-xs font-medium disabled:opacity-50"
-                    >
-                      {busyId === row.passer.passer_id
-                        ? "Saving..."
-                        : row.membership
-                          ? "Renew"
-                          : "Set validity"}
-                    </button>
-                  </form>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+                </div>
+                <div className="col-span-2">
+                  <dt className="text-[10px] font-semibold uppercase text-slate-400">After renewal</dt>
+                  <dd className="mt-1 font-medium text-slate-700">{formatMembershipDate(row.previewValidUntil)}</dd>
+                </div>
+              </dl>
+              <form onSubmit={(event) => renew(event, row)} className="mt-4">
+                <Honeypot />
+                <button
+                  type="submit"
+                  disabled={busyId === row.passer.passer_id}
+                  className="btn-primary w-full rounded-xl px-4 py-2.5 text-sm font-medium disabled:opacity-50 sm:w-auto"
+                >
+                  {busyId === row.passer.passer_id
+                    ? "Saving..."
+                    : row.membership
+                      ? "Renew membership"
+                      : "Set validity"}
+                </button>
+              </form>
+            </article>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

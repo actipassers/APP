@@ -116,3 +116,35 @@ export async function uploadToDrive(
       `https://drive.google.com/file/d/${id}/view?usp=sharing`,
   };
 }
+
+/** Read a private Drive file for an authenticated same-origin document response. */
+export async function downloadDriveFile(fileId: string): Promise<{
+  buffer: Buffer;
+  name: string;
+  mimeType: string;
+}> {
+  if (!fileId.trim()) throw new Error("Drive file ID is required.");
+  const drive = google.drive({ version: "v3", auth: getGoogleAuth() });
+  const metadata = await drive.files.get({
+    fileId,
+    fields: "name,mimeType",
+  });
+  const response = await drive.files.get(
+    { fileId, alt: "media" },
+    { responseType: "arraybuffer" },
+  );
+  const data = response.data;
+  const buffer = Buffer.isBuffer(data)
+    ? data
+    : typeof data === "string"
+      ? Buffer.from(data)
+      : Buffer.from(data as ArrayBuffer);
+  return {
+    buffer,
+    name: metadata.data.name || `proof-${fileId}`,
+    mimeType:
+      metadata.data.mimeType ||
+      response.headers["content-type"] ||
+      "application/octet-stream",
+  };
+}

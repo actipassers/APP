@@ -1,3 +1,4 @@
+import { revalidatePath } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/session";
 import {
@@ -126,11 +127,14 @@ export async function POST(request: NextRequest) {
   });
   const payment = await addPayment({
     application_id: application.application_id,
+    passer_id: passer.passer_id,
     email: passer.email,
     batch: driveBatch,
     drive_file_id: id,
     file_url: url,
   });
 
+  revalidatePath("/dashboard");
+  revalidatePath("/admin/monitoring");
   return NextResponse.json({ payment }, { status: 201 });
 }

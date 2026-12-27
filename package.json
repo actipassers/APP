@@ -13,7 +13,8 @@
     "test:membership": "node scripts/test-membership.js",
     "test:security": "node scripts/test-security.js",
     "test:proof-upload": "node scripts/test-proof-upload.js",
-    "test:wif": "node scripts/test-workload-identity.js"
+    "test:wif": "node scripts/test-workload-identity.js",
+    "test:workflow": "node scripts/test-workflow.js"
   },
   "dependencies": {
     "@fontsource/poppins": "^6.0.0",

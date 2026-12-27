@@ -15,16 +15,21 @@ type MonitorRowData = Application & {
 export default function MonitorRow({ row }: { row: MonitorRowData }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [note, setNote] = useState("");
   const router = useRouter();
 
   async function act(id: string, status: "approved" | "rejected") {
+    if (status === "rejected" && !note.trim()) {
+      setError("Add a short reason so the student knows what to fix.");
+      return;
+    }
     setBusy(true);
     setError("");
     try {
       const response = await apiFetch(`/api/payments/${id}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status }),
+        body: JSON.stringify({ status, note }),
       });
       if (!response.ok) {
         const data = await response.json().catch(() => ({}));
@@ -59,9 +64,9 @@ export default function MonitorRow({ row }: { row: MonitorRowData }) {
       </td>
       <td className="p-3">
         <div className="flex flex-col gap-2">
-          {payment?.file_url ? (
+          {payment?.drive_file_id ? (
             <a
-              href={payment.file_url}
+              href={`/api/documents/${encodeURIComponent(payment.payment_id)}`}
               target="_blank"
               rel="noreferrer"
               className="text-sky-700 underline text-xs"
@@ -81,6 +86,14 @@ export default function MonitorRow({ row }: { row: MonitorRowData }) {
       <td className="p-3">
         {payment && payment.status === "pending" ? (
           <div className="flex flex-col gap-2 items-start">
+            <textarea
+              value={note}
+              onChange={(event) => setNote(event.target.value)}
+              rows={2}
+              maxLength={1000}
+              placeholder="Review note (required for rejection)"
+              className="w-full min-w-52 rounded-lg border px-3 py-2 text-xs font-normal outline-none focus:ring-2 focus:ring-teal-500"
+            />
             <div className="flex gap-3">
               <button
                 disabled={busy}

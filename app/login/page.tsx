@@ -63,7 +63,7 @@ export default async function Login({
       ? "This Google account is not registered as a passer or admin. Ask your administrator to add your email first."
       : searchParams.error === "OAuthCallback" ||
         searchParams.error === "OAuthSignin"
-        ? "We could not complete Google sign-in. Please try again or contact your administrator."
+        ? "We could not complete Google sign-in. If this is a preview or a new domain, its callback URL may need to be authorized in Google Cloud Console. Please try again or contact your administrator."
         : searchParams.error
           ? "We could not complete sign-in. Please try again."
           : "";

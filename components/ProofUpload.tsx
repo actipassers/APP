@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { apiFetch } from "@/lib/client-api";
 import Honeypot from "./Honeypot";
 
-export default function ProofUpload() {
+export default function ProofUpload({ resubmission = false }: { resubmission?: boolean }) {
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
@@ -14,7 +14,10 @@ export default function ProofUpload() {
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
-    if (!file) return;
+    if (!file) {
+      setError("Choose a proof file first.");
+      return;
+    }
     setBusy(true);
     setError("");
     try {
@@ -39,29 +42,44 @@ export default function ProofUpload() {
 
   if (done) {
     return (
-      <p className="text-green-700 text-sm font-medium">
-        Proof uploaded. Awaiting admin review.
-      </p>
+      <div className="rounded-xl bg-emerald-50 p-4 text-sm text-emerald-800" role="status">
+        <p className="font-semibold">Proof uploaded for review.</p>
+        <p className="mt-1 leading-6">Your admin will review it and update your status here.</p>
+      </div>
     );
   }
 
   return (
-    <form onSubmit={submit} className="space-y-3">
+    <form onSubmit={submit} className="space-y-4">
       <Honeypot />
-      <input
-        type="file"
-        accept="image/*,application/pdf"
-        onChange={(event) => setFile(event.target.files?.[0] || null)}
-        className="block w-full text-sm text-slate-600 file:mr-4 file:rounded-lg file:border-0 file:bg-slate-100 file:px-4 file:py-2 file:font-medium file:text-slate-700 hover:file:bg-slate-200"
-        required
-      />
-      <p className="text-xs text-slate-400">PNG, JPG, or PDF · maximum 10 MB</p>
-      {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+      <div>
+        <label htmlFor={resubmission ? "replacement-proof" : "proof"} className="block text-sm font-medium text-slate-700">
+          {resubmission ? "Replacement proof of payment" : "Proof of payment"}
+        </label>
+        <input
+          id={resubmission ? "replacement-proof" : "proof"}
+          type="file"
+          accept="image/*,application/pdf"
+          onChange={(event) => setFile(event.target.files?.[0] || null)}
+          className="mt-2 block w-full rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm text-slate-600 file:mr-4 file:rounded-lg file:border-0 file:bg-slate-100 file:px-4 file:py-2 file:font-medium file:text-slate-700 hover:file:bg-slate-200"
+          required
+        />
+        <p className="mt-2 text-xs leading-5 text-slate-400">
+          JPG, PNG, WebP, or PDF · maximum 10 MB
+        </p>
+        {file && <p className="mt-2 break-all text-xs text-teal-700">Selected: {file.name}</p>}
+      </div>
+      {resubmission && (
+        <p className="rounded-xl bg-amber-50 p-3 text-xs leading-5 text-amber-800">
+          Upload a new file after following the admin&apos;s feedback. Your previous proof remains in your document history.
+        </p>
+      )}
+      {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
       <button
         disabled={busy || !file}
-        className="btn-primary rounded-lg px-5 py-2 font-medium disabled:opacity-50"
+        className="btn-primary w-full rounded-xl px-5 py-3 text-sm font-medium disabled:opacity-50 sm:w-auto"
       >
-        {busy ? "Uploading..." : "Upload Proof of Payment"}
+        {busy ? "Uploading..." : resubmission ? "Upload replacement proof" : "Upload Proof of Payment"}
       </button>
     </form>
   );

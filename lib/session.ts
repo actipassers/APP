@@ -12,7 +12,11 @@ export async function getSession() {
 
   try {
     return await getServerSession(authOptions);
-  } catch {
+  } catch (error) {
+    console.error(
+      "ACTI session lookup failed:",
+      error instanceof Error ? error.message : "Unknown error",
+    );
     return null;
   }
 }

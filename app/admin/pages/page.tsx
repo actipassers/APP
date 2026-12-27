@@ -8,6 +8,7 @@ import {
 import StudentPagesBoard, {
   type PageBoardRow,
 } from "@/components/StudentPagesBoard";
+import { formatActivityAction, formatTimestamp } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
@@ -38,36 +39,23 @@ export default async function AdminPagesPage() {
 
       <section>
         <h2 className="text-lg font-bold">Recent page audit log</h2>
-        <div className="mt-3 overflow-x-auto rounded-xl border bg-white">
-          <table className="w-full min-w-[750px] text-sm">
-            <thead className="bg-slate-100 text-left">
-              <tr>
-                <th className="p-3 font-medium">Action</th>
-                <th className="p-3 font-medium">Page / passer</th>
-                <th className="p-3 font-medium">Admin</th>
-                <th className="p-3 font-medium">Reason</th>
-                <th className="p-3 font-medium">When</th>
-              </tr>
-            </thead>
-            <tbody>
-              {logs.length === 0 && (
-                <tr><td colSpan={5} className="p-5 text-center text-slate-400">No page activity yet.</td></tr>
-              )}
-              {logs.map((log) => (
-                <tr key={log.log_id} className="border-t align-top">
-                  <td className="p-3 capitalize">{log.action}</td>
-                  <td className="p-3">
-                    <div className="text-xs">{log.page_id}</div>
-                    <div className="text-xs text-slate-500">{log.passer_id}</div>
-                  </td>
-                  <td className="p-3 text-xs">{log.admin_email}</td>
-                  <td className="p-3 text-xs">{log.reason}</td>
-                  <td className="p-3 text-xs text-slate-500">{log.created_at}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        {logs.length === 0 ? (
+          <p className="mt-3 rounded-xl border border-dashed bg-white p-5 text-center text-sm text-slate-400">No page activity yet.</p>
+        ) : (
+          <div className="mt-3 grid gap-3 md:grid-cols-2">
+            {logs.map((log) => (
+              <article key={log.log_id} className="rounded-xl border bg-white p-4">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <h3 className="text-sm font-semibold text-slate-800">{formatActivityAction(log.action)}</h3>
+                  <time className="text-[11px] text-slate-400">{formatTimestamp(log.created_at)}</time>
+                </div>
+                <p className="mt-2 text-xs text-slate-500">{log.page_id} · {log.passer_id}</p>
+                {log.reason && <p className="mt-2 text-sm leading-6 text-slate-600">{log.reason}</p>}
+                <p className="mt-2 text-[11px] text-slate-400">By {log.admin_email}</p>
+              </article>
+            ))}
+          </div>
+        )}
       </section>
     </div>
   );

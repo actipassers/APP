@@ -1,0 +1,415 @@
+import Link from "next/link";
+import type {
+  ActivityLog,
+  Application,
+  Membership,
+  Passer,
+  Payment,
+  Program,
+  RenewalLog,
+} from "@/lib/types";
+import {
+  formatMembershipDate,
+  getMembershipInfo,
+} from "@/lib/membership";
+import {
+  canEditApplication,
+  canUploadProof,
+  getApplicationWorkflowState,
+  isApplicationApproved,
+  latestPaymentForApplication,
+  type ApplicationWorkflowState,
+} from "@/lib/workflow";
+import { formatActivityAction, formatTimestamp } from "@/lib/format";
+import ApplyForm from "./ApplyForm";
+import Brand from "./Brand";
+import ProofUpload from "./ProofUpload";
+import SignOutButton from "./SignOutButton";
+import StatusBadge from "./StatusBadge";
+
+const workflowLabels: Record<ApplicationWorkflowState, string> = {
+  not_started: "Not started",
+  awaiting_proof: "Awaiting proof",
+  awaiting_review: "Under review",
+  needs_resubmission: "Needs attention",
+  approved: "Approved",
+};
+
+const workflowStyles: Record<ApplicationWorkflowState, string> = {
+  not_started: "bg-slate-100 text-slate-600 ring-slate-200",
+  awaiting_proof: "bg-sky-50 text-sky-700 ring-sky-200",
+  awaiting_review: "bg-amber-50 text-amber-700 ring-amber-200",
+  needs_resubmission: "bg-red-50 text-red-700 ring-red-200",
+  approved: "bg-emerald-50 text-emerald-700 ring-emerald-200",
+};
+
+export default function StudentDashboard({
+  passer,
+  program,
+  application,
+  payments,
+  membership,
+  logs,
+  renewalLogs,
+  surveyUrl,
+}: {
+  passer: Passer;
+  program?: Program;
+  application: Application | null;
+  payments: Payment[];
+  membership: Membership | null;
+  logs: ActivityLog[];
+  renewalLogs: RenewalLog[];
+  surveyUrl: string;
+}) {
+  const color = program?.theme_color || "#0E7490";
+  const workflow = getApplicationWorkflowState(application, payments);
+  const approved = isApplicationApproved(application, payments);
+  const canEdit = canEditApplication(application, payments);
+  const canUpload = canUploadProof(application, payments);
+  const latestPayment = application
+    ? latestPaymentForApplication(payments, application.application_id)
+    : undefined;
+  const latestRejection = logs.find(
+    (log) =>
+      log.action === "payment.rejected" &&
+      (!latestPayment || log.entity_id === latestPayment.payment_id),
+  );
+  const membershipInfo = getMembershipInfo(membership);
+  const batch = [passer.batch, application?.batch]
+    .map((value) => String(value || "").trim())
+    .find(Boolean) || "";
+  const resubmission = latestPayment?.status.toLowerCase() === "rejected";
+  const documentPayments = [...payments].reverse();
+
+  return (
+    <main className="min-h-screen bg-[#f6faf9] text-slate-800">
+      <div className="h-1.5" style={{ backgroundColor: color }} />
+      <header className="border-b border-slate-200 bg-white">
+        <div className="mx-auto flex max-w-5xl flex-col gap-4 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+          <Brand />
+          <nav aria-label="Student navigation" className="flex flex-wrap items-center gap-2 text-sm">
+            <Link href="/dashboard" className="rounded-lg bg-teal-50 px-3 py-2 font-medium text-teal-800">
+              My membership
+            </Link>
+            <Link href="/directory" className="rounded-lg px-3 py-2 font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900">
+              Directory
+            </Link>
+            <SignOutButton className="rounded-lg px-3 py-2 font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-900" />
+          </nav>
+        </div>
+      </header>
+
+      <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 sm:py-8">
+        <section
+          className="overflow-hidden rounded-3xl p-6 text-white shadow-sm sm:p-8"
+          style={{ backgroundColor: color }}
+        >
+          <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
+            <div className="min-w-0">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/70">
+                My membership
+              </p>
+              <h1 className="mt-2 break-words text-2xl font-bold sm:text-3xl">
+                Welcome, {passer.full_name}
+              </h1>
+              <p className="mt-2 text-sm leading-6 text-white/80">
+                {program?.heading_label || program?.display_name || passer.program_code}
+                {batch ? ` · ${batch}` : ""} · {passer.program_code}
+              </p>
+              <p className="mt-1 break-all text-xs text-white/65">{passer.email}</p>
+            </div>
+            <span className={`inline-flex w-fit rounded-full px-3 py-1.5 text-xs font-semibold ring-1 ring-inset ${workflowStyles[workflow]}`}>
+              {workflowLabels[workflow]}
+            </span>
+          </div>
+        </section>
+
+        <section className="mt-5 rounded-2xl border bg-white p-5 shadow-sm sm:p-6" aria-labelledby="validity-heading">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 id="validity-heading" className="text-lg font-bold text-slate-900">Membership validity</h2>
+              <p className="mt-1 text-sm text-slate-500">Dates use the Philippines calendar.</p>
+            </div>
+            <StatusBadge status={membershipInfo.label} />
+          </div>
+          {membership ? (
+            <dl className="mt-5 grid grid-cols-2 gap-4 sm:grid-cols-4">
+              <ValidityDetail label="Valid from" value={formatMembershipDate(membership.valid_from)} />
+              <ValidityDetail label="Valid until" value={formatMembershipDate(membership.valid_until)} />
+              <ValidityDetail label="Renewals" value={String(membership.renewal_count)} />
+              <ValidityDetail
+                label="Time remaining"
+                value={membershipInfo.daysRemaining === null
+                  ? "Not set"
+                  : membershipInfo.daysRemaining < 0
+                    ? `${Math.abs(membershipInfo.daysRemaining)} days overdue`
+                    : `${membershipInfo.daysRemaining} days left`}
+              />
+            </dl>
+          ) : (
+            <p className="mt-4 rounded-xl bg-slate-50 p-4 text-sm leading-6 text-slate-600">
+              No validity dates yet. Your administrator will issue your membership after review.
+            </p>
+          )}
+          {membershipInfo.needsRenewal && membership && (
+            <p className="mt-4 rounded-xl bg-amber-50 p-3 text-sm leading-6 text-amber-800">
+              Your membership needs renewal. Please contact your program administrator for the next step.
+            </p>
+          )}
+        </section>
+
+        {!approved && latestRejection && (
+          <section role="alert" className="mt-5 rounded-2xl border border-red-200 bg-red-50 p-5">
+            <h2 className="font-bold text-red-900">Action needed on your proof</h2>
+            <p className="mt-2 text-sm leading-6 text-red-800">
+              {latestRejection.note || "Please review the admin feedback and upload a replacement proof."}
+            </p>
+            <p className="mt-2 text-xs text-red-700">
+              You can edit your application and upload a new proof below. Your previous document will remain in your history.
+            </p>
+          </section>
+        )}
+
+        <section className="mt-5 rounded-2xl border bg-white p-5 shadow-sm sm:p-6" aria-labelledby="journey-heading">
+          <h2 id="journey-heading" className="text-lg font-bold text-slate-900">Your membership journey</h2>
+          <ol className="mt-4 grid gap-3 sm:grid-cols-3">
+            <StepCard
+              number={1}
+              title="Apply"
+              description={application ? "Application submitted" : "Tell us about your experience"}
+              done={Boolean(application)}
+            />
+            <StepCard
+              number={2}
+              title="Upload proof"
+              description={latestPayment?.status === "pending" ? "Waiting for admin review" : resubmission ? "Replacement needed" : "Secure Drive upload"}
+              done={approved || Boolean(latestPayment && latestPayment.status.toLowerCase() !== "rejected")}
+            />
+            <StepCard
+              number={3}
+              title="Review & ID"
+              description={approved || membershipInfo.isActive ? "Membership approved" : "Admin review and issuance"}
+              done={approved || membershipInfo.isActive}
+            />
+          </ol>
+        </section>
+
+        <div className="mt-5 grid gap-5 lg:grid-cols-2">
+          <section className="rounded-2xl border bg-white p-5 shadow-sm sm:p-6" aria-labelledby="application-heading">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 id="application-heading" className="text-lg font-bold text-slate-900">1. Application</h2>
+                <p className="mt-1 text-sm text-slate-500">Your testimonial and submission status.</p>
+              </div>
+              <StatusBadge status={application?.status || "not started"} />
+            </div>
+            <div className="mt-5">
+              {!application ? (
+                <ApplyForm surveyUrl={surveyUrl} />
+              ) : canEdit ? (
+                <ApplyForm
+                  surveyUrl={surveyUrl}
+                  initialTestimonial={application.testimonial}
+                  editing
+                />
+              ) : (
+                <div>
+                  <h3 className="text-sm font-semibold text-slate-700">Testimonial</h3>
+                  <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-600">
+                    {application.testimonial || "No testimonial provided."}
+                  </p>
+                  {workflow === "awaiting_review" && (
+                    <p className="mt-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-800">
+                      Your application is under review. You can edit it after the admin decision if changes are needed.
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
+          </section>
+
+          <section className="rounded-2xl border bg-white p-5 shadow-sm sm:p-6" aria-labelledby="proof-heading">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 id="proof-heading" className="text-lg font-bold text-slate-900">2. Proof of payment</h2>
+                <p className="mt-1 text-sm text-slate-500">Upload a clear image or PDF up to 10 MB.</p>
+              </div>
+              {latestPayment && <StatusBadge status={latestPayment.status} />}
+            </div>
+            <div className="mt-5">
+              {!application ? (
+                <EmptyNote>Apply for membership first, then upload your proof here.</EmptyNote>
+              ) : approved ? (
+                <div className="rounded-xl bg-emerald-50 p-4 text-sm text-emerald-800">
+                  <p className="font-semibold">Your proof has been approved.</p>
+                  <p className="mt-1 leading-6">Your membership status and validity are shown above.</p>
+                </div>
+              ) : latestPayment?.status.toLowerCase() === "pending" ? (
+                <EmptyNote tone="amber">
+                  Your proof is waiting for admin review. You will see the decision and any feedback here.
+                </EmptyNote>
+              ) : canUpload ? (
+                <ProofUpload resubmission={resubmission} />
+              ) : (
+                <EmptyNote>Your administrator will update the next step when it is ready.</EmptyNote>
+              )}
+            </div>
+          </section>
+        </div>
+
+        <section className="mt-5 rounded-2xl border bg-white p-5 shadow-sm sm:p-6" aria-labelledby="documents-heading">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h2 id="documents-heading" className="text-lg font-bold text-slate-900">Document history</h2>
+              <p className="mt-1 text-sm text-slate-500">Your uploaded proof files and review status.</p>
+            </div>
+            <span className="text-xs text-slate-400">{payments.length} file{payments.length === 1 ? "" : "s"}</span>
+          </div>
+          {documentPayments.length === 0 ? (
+            <p className="mt-4 rounded-xl bg-slate-50 p-4 text-sm text-slate-500">No documents uploaded yet.</p>
+          ) : (
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              {documentPayments.map((payment) => {
+                const submission = logs.find(
+                  (log) => log.action === "payment.submitted" && log.entity_id === payment.payment_id,
+                );
+                const review = logs.find(
+                  (log) =>
+                    ["payment.approved", "payment.rejected"].includes(log.action) &&
+                    log.entity_id === payment.payment_id,
+                );
+                return (
+                  <article key={payment.payment_id} className="rounded-xl border p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="text-sm font-semibold text-slate-800">Proof of payment</h3>
+                      <StatusBadge status={payment.status} />
+                    </div>
+                    <p className="mt-2 text-xs leading-5 text-slate-500">
+                      {payment.reviewed_at
+                        ? `Reviewed ${formatTimestamp(payment.reviewed_at)}`
+                        : submission
+                          ? `Submitted ${formatTimestamp(submission.created_at)}`
+                          : "Submission date not recorded"}
+                    </p>
+                    {review?.note && <p className="mt-2 text-xs leading-5 text-slate-600">{review.note}</p>}
+                    {payment.drive_file_id && (
+                      <a
+                        href={`/api/documents/${encodeURIComponent(payment.payment_id)}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="mt-3 inline-flex rounded-lg border border-teal-200 px-3 py-2 text-xs font-medium text-teal-700 hover:bg-teal-50"
+                      >
+                        Open shared proof ↗
+                      </a>
+                    )}
+                  </article>
+                );
+              })}
+            </div>
+          )}
+          <p className="mt-4 text-xs leading-5 text-slate-400">
+            Proof files are stored in Drive and shared with your registered Google account and admins.
+          </p>
+        </section>
+
+        <section className="mt-5 rounded-2xl border bg-white p-5 shadow-sm sm:p-6" aria-labelledby="history-heading">
+          <h2 id="history-heading" className="text-lg font-bold text-slate-900">Activity & renewal history</h2>
+          <div className="mt-5 grid gap-6 md:grid-cols-2">
+            <div>
+              <h3 className="text-sm font-semibold text-slate-700">Recent activity</h3>
+              {logs.length === 0 ? (
+                <p className="mt-3 text-sm text-slate-400">No activity recorded yet.</p>
+              ) : (
+                <ol className="mt-3 space-y-4 border-l border-slate-200 pl-4">
+                  {logs.slice(0, 8).map((log) => (
+                    <li key={log.log_id} className="relative">
+                      <span className="absolute -left-[21px] top-1.5 h-2 w-2 rounded-full bg-teal-500" />
+                      <p className="text-sm font-medium text-slate-700">{formatActivityAction(log.action)}</p>
+                      {log.note && <p className="mt-1 text-xs leading-5 text-slate-500">{log.note}</p>}
+                      <time className="mt-1 block text-[11px] text-slate-400">{formatTimestamp(log.created_at)}</time>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </div>
+            <div>
+              <h3 className="text-sm font-semibold text-slate-700">Membership renewals</h3>
+              {renewalLogs.length === 0 ? (
+                <p className="mt-3 text-sm text-slate-400">No renewal history yet.</p>
+              ) : (
+                <ol className="mt-3 space-y-4 border-l border-slate-200 pl-4">
+                  {renewalLogs.slice(0, 5).map((log) => (
+                    <li key={log.log_id} className="relative">
+                      <span className="absolute -left-[21px] top-1.5 h-2 w-2 rounded-full bg-teal-500" />
+                      <p className="text-sm font-medium text-slate-700">
+                        Valid until {formatMembershipDate(log.new_valid_until)}
+                      </p>
+                      <p className="mt-1 text-xs leading-5 text-slate-500">
+                        {log.period_months} month{log.period_months === 1 ? "" : "s"}{log.reason ? ` · ${log.reason}` : ""}
+                      </p>
+                      <time className="mt-1 block text-[11px] text-slate-400">{formatTimestamp(log.created_at)}</time>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </div>
+          </div>
+        </section>
+
+        {passer.qr_token && (
+          <section className="mt-5 rounded-2xl border bg-white p-5 shadow-sm sm:p-6">
+            <h2 className="text-lg font-bold text-slate-900">Your public profile</h2>
+            <p className="mt-1 text-sm leading-6 text-slate-500">View your profile, membership details, and downloadable QR code.</p>
+            <Link href={`/p/${passer.qr_token}`} className="btn-primary mt-4 inline-flex rounded-xl px-4 py-2.5 text-sm font-medium">
+              Open my profile & QR code
+            </Link>
+          </section>
+        )}
+      </div>
+    </main>
+  );
+}
+
+function ValidityDetail({ label, value }: { label: string; value: string }) {
+  return (
+    <div>
+      <dt className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">{label}</dt>
+      <dd className="mt-1 text-sm font-semibold text-slate-700">{value}</dd>
+    </div>
+  );
+}
+
+function StepCard({
+  number,
+  title,
+  description,
+  done,
+}: {
+  number: number;
+  title: string;
+  description: string;
+  done: boolean;
+}) {
+  return (
+    <li className={`rounded-xl border p-4 ${done ? "border-emerald-200 bg-emerald-50/60" : "bg-slate-50"}`}>
+      <div className="flex items-center gap-3">
+        <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full text-xs font-bold ${done ? "bg-emerald-600 text-white" : "bg-slate-200 text-slate-600"}`}>
+          {done ? "✓" : number}
+        </span>
+        <div>
+          <h3 className="text-sm font-semibold text-slate-800">{title}</h3>
+          <p className="mt-0.5 text-xs leading-5 text-slate-500">{description}</p>
+        </div>
+      </div>
+    </li>
+  );
+}
+
+function EmptyNote({ children, tone = "slate" }: { children: React.ReactNode; tone?: "slate" | "amber" }) {
+  return (
+    <p className={`rounded-xl p-4 text-sm leading-6 ${tone === "amber" ? "bg-amber-50 text-amber-800" : "bg-slate-50 text-slate-500"}`}>
+      {children}
+    </p>
+  );
+}

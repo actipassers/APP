@@ -9,8 +9,8 @@ The default renewal period is **24 months**, using Asia/Manila dates.
 ## Stack
 - **Next.js (App Router)** on **Vercel**
 - **Google Sheets** = database (passers, applications, payments, programs,
-  memberships, renewals, student pages, and audit logs)
-- **Google Drive** = file storage (proofs + application PDFs)
+  memberships, renewals, student pages, and private activity/audit logs)
+- **Google Drive** = private file storage for payment proofs and authorized documents
 - **Google sign-in** (OAuth) restricted to imported passer emails
 - **Poppins** font everywhere
 
@@ -31,13 +31,18 @@ reference.
 ## Key routes
 - `/` — landing
 - `/login` — Google sign-in (passers + admins)
-- `/dashboard` — member: apply, testimonial, upload proof, see status
+- `/dashboard` — member: apply/edit, upload or replace proof, review feedback,
+  document history, validity, and renewal/activity history
 - `/directory` — public passers directory (grouped by program)
 - `/p/[token]` — public profile / certificate page (what the QR points to)
 - `/admin/import` — paste a public Google Sheet link to import passers
 - `/admin/programs` — edit per-program bank account + fee
-- `/admin/monitoring` — review applications + proof of payment
+- `/admin/monitoring` — summary cards, search/status/program filters, responsive
+  application review cards, rejection feedback, activity history, and audited
+  name corrections for any passer
 - `/admin/renewals` — review expiring/expired members and renew memberships
+- `/api/documents/[paymentId]` — authenticated PDF/image proof streaming;
+  admins or the owning passer only
 - `/admin/pages` — create, edit, preview, publish, and delete student pages
 - `/plan` — HTML view of the architecture plan
 
@@ -46,7 +51,21 @@ reference.
 - `npm run test:security` — password hashing, access tokens, and public payload redaction
 - `npm run test:proof-upload` — last-name/program/batch filenames and nested Drive paths
 - `npm run test:wif` — mocked Vercel OIDC → Google STS → service-account token exchange
+- `npm run test:workflow` — application edit/resubmit/review states and document authorization
 - `npm run lint`, `npx tsc --noEmit`, and `npm run build`
+
+## Operational notes
+- The `activity_logs` tab is created automatically when first used. It contains
+  private application, payment, membership, and name-correction audit events;
+  it is never exposed through public profile payloads.
+- `/directory` currently remains public and includes names, emails, statuses,
+  batches, and profile links. Confirm the intended privacy policy before
+  changing that visibility.
+- Courier/J&T export and tracking-email templates are not implemented. They
+  require a separately approved courier/email integration and provider details.
+- Google sign-in still requires the exact callback URL for each deployment to
+  be authorized in Google Cloud Console; preview and production URLs are not
+  interchangeable.
 
 ## Adding an admin
 Add a row to the `admins` tab of the master sheet: `email, role` (role=admin).

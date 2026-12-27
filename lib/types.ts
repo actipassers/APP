@@ -76,6 +76,24 @@ export interface RenewalLog {
   created_at: string;
 }
 
+/**
+ * A private, authenticated audit event for membership workflows.
+ * These logs are never included in public profile payloads.
+ */
+export interface ActivityLog {
+  log_id: string;
+  entity_type: "application" | "payment" | "passer" | "membership";
+  entity_id: string;
+  passer_id: string;
+  email: string;
+  actor_email: string;
+  action: string;
+  old_value: string;
+  new_value: string;
+  note: string;
+  created_at: string;
+}
+
 export type StudentPageStatus = "draft" | "published" | "deleted";
 export type ExamStatus = "not_set" | "passed" | "failed";
 
