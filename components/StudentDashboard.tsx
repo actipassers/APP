@@ -115,10 +115,7 @@ export default function StudentDashboard({
       </header>
 
       <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 sm:py-8">
-        <section
-          className="relative overflow-hidden rounded-[2rem] border border-white/70 p-6 text-white shadow-lg shadow-teal-950/10 sm:p-8"
-          style={{ backgroundColor: color }}
-        >
+        <section className="brand-dark relative overflow-hidden rounded-[2rem] border border-white/10 p-6 text-white shadow-lg shadow-teal-950/10 sm:p-8">
           <div aria-hidden="true" className="student-hero-gloss pointer-events-none absolute inset-0" />
           <div className="relative z-10 flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
             <div className="min-w-0">
@@ -175,19 +172,19 @@ export default function StudentDashboard({
         </section>
 
         {application && (trackingNumber || trackingStatus || trackingUrl) && (
-          <section className="mt-5 rounded-2xl border border-sky-200 bg-sky-50 p-5" aria-labelledby="tracking-heading">
-            <h2 id="tracking-heading" className="font-bold text-sky-900">Membership tracking</h2>
+          <section className="mt-5 rounded-2xl border border-teal-200 bg-teal-50 p-5" aria-labelledby="tracking-heading">
+            <h2 id="tracking-heading" className="font-bold text-teal-900">Membership tracking</h2>
             <dl className="mt-3 grid gap-3 sm:grid-cols-3">
               <div>
-                <dt className="text-xs font-semibold text-sky-700">Status</dt>
-                <dd className="mt-1 text-sm text-sky-900">{trackingStatus || "Tracking details provided"}</dd>
+                <dt className="text-xs font-semibold text-teal-700">Status</dt>
+                <dd className="mt-1 text-sm text-teal-900">{trackingStatus || "Tracking details provided"}</dd>
               </div>
               <div>
-                <dt className="text-xs font-semibold text-sky-700">Tracking number</dt>
-                <dd className="mt-1 break-words text-sm text-sky-900">{trackingNumber || "Not provided"}</dd>
+                <dt className="text-xs font-semibold text-teal-700">Tracking number</dt>
+                <dd className="mt-1 break-words text-sm text-teal-900">{trackingNumber || "Not provided"}</dd>
               </div>
               <div>
-                <dt className="text-xs font-semibold text-sky-700">Courier link</dt>
+                <dt className="text-xs font-semibold text-teal-700">Courier link</dt>
                 <dd className="mt-1 text-sm">
                   {trackingUrl ? (
                     <a href={trackingUrl} target="_blank" rel="noreferrer" className="font-medium text-teal-700 underline">

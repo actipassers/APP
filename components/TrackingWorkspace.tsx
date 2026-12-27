@@ -211,7 +211,7 @@ export default function TrackingWorkspace({
               onClick={() => setActiveTab(tab.id)}
               className={`whitespace-nowrap rounded-xl px-4 py-2.5 text-sm font-semibold transition ${
                 active
-                  ? "bg-[#0e90a2] text-white shadow-sm"
+                  ? "btn-primary shadow-sm"
                   : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
               }`}
             >

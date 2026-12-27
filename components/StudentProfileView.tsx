@@ -88,7 +88,7 @@ export default function StudentProfileView({
             onChange={(event) => setPassword(event.target.value)}
             required
             autoComplete="current-password"
-            className="mt-1 w-full rounded-lg border px-4 py-2 outline-none focus:ring-2 focus:ring-sky-500"
+            className="mt-1 w-full rounded-lg border px-4 py-2 outline-none focus:ring-2 focus:ring-teal-500"
           />
         </label>
         {passwordError && (
@@ -106,7 +106,7 @@ export default function StudentProfileView({
   );
 
   return (
-    <main className="min-h-screen bg-slate-50 p-6">
+    <main className="student-portal min-h-screen p-4 sm:p-6">
       {preview && (
         <div className="mx-auto mb-4 max-w-2xl rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
           {page?.status === "draft"
@@ -115,7 +115,7 @@ export default function StudentProfileView({
         </div>
       )}
       <div className="mx-auto w-full max-w-2xl overflow-hidden rounded-2xl border bg-white shadow">
-        <div className="px-6 py-5 text-white" style={{ background: color }}>
+        <div className="brand-dark px-6 py-5 text-white">
           <div className="text-xs uppercase tracking-wide opacity-80">
             {customPage ? "Student Portal" : "Certified Passer"}
           </div>

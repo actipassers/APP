@@ -16,7 +16,7 @@ export default function DemoPage({
   const view = searchParams.view === "admin" ? "admin" : "student";
 
   return (
-    <main className="min-h-screen bg-[#f5f9fa] text-slate-800">
+    <main className="min-h-screen bg-[#f3f7f7] text-slate-800">
       <header className="border-b border-slate-200 bg-white/90">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-4 sm:px-6 lg:px-8">
           <Brand />

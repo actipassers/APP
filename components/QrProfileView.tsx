@@ -128,9 +128,9 @@ export default function QrProfileView({
   );
 
   return (
-    <main className="min-h-screen bg-slate-50 px-4 py-6 sm:p-6">
+    <main className="student-portal min-h-screen px-4 py-6 sm:p-6">
       <div className="mx-auto w-full max-w-xl overflow-hidden rounded-2xl border bg-white shadow">
-        <header className="px-6 py-8 text-center text-white" style={{ background: color }}>
+        <header className="brand-dark px-6 py-8 text-center text-white" style={{ borderTop: `4px solid ${color}` }}>
           {page?.photo_url ? (
             <div className="mx-auto mb-5 h-32 w-32">
               {/* eslint-disable-next-line @next/next/no-img-element */}

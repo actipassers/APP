@@ -147,8 +147,8 @@ function StudentView() {
       />
 
       <section
-        className="relative overflow-hidden rounded-[2rem] p-6 text-white shadow-lg shadow-teal-950/10 sm:p-8"
-        style={{ backgroundColor: program.theme_color }}
+        className="brand-dark relative overflow-hidden rounded-[2rem] border border-white/10 p-6 text-white shadow-lg shadow-teal-950/10 sm:p-8"
+        style={{ borderTop: `4px solid ${program.theme_color}` }}
         aria-label="Sample student summary"
       >
         <div
@@ -196,7 +196,7 @@ function StudentView() {
             {application.testimonial}
           </p>
           {application.tracking_number && (
-            <div className="mt-4 rounded-xl bg-sky-50 p-3 text-xs leading-5 text-sky-800">
+            <div className="mt-4 rounded-xl bg-teal-50 p-3 text-xs leading-5 text-teal-800">
               <p className="font-semibold">Sample tracking: {application.tracking_number}</p>
               <p className="mt-1">{application.tracking_status}</p>
             </div>

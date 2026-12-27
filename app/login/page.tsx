@@ -8,41 +8,26 @@ import { getGoogleCallbackUrl } from "@/lib/auth-utils";
 
 export const dynamic = "force-dynamic";
 
-const features = [
-  {
-    title: "Apply for membership",
-    description: "Start your application in one guided flow.",
-  },
-  {
-    title: "Upload proof securely",
-    description: "Keep payment proof organized and easy to review.",
-  },
-  {
-    title: "Track your certificate and membership ID",
-    description: "View your certificate and membership ID details when approved.",
-  },
-];
-
 function LockIllustration() {
   return (
-    <div className="login-orb relative mx-auto grid h-52 w-52 place-items-center" aria-hidden="true">
-      <div className="absolute inset-0 rounded-full border border-white/30" />
-      <div className="absolute inset-6 rounded-full border border-white/25" />
-      <div className="absolute inset-12 rounded-full border border-white/20" />
-      <div className="login-lock relative grid h-28 w-28 place-items-center rounded-[2rem] border border-white">
+    <div className="login-orb relative mx-auto grid h-44 w-44 place-items-center" aria-hidden="true">
+      <div className="absolute inset-0 rounded-full border border-white/20" />
+      <div className="absolute inset-6 rounded-full border border-white/15" />
+      <div className="absolute inset-12 rounded-full border border-white/10" />
+      <div className="login-lock relative grid h-24 w-24 place-items-center rounded-[1.75rem] border border-white/20">
         <svg
           viewBox="0 0 64 64"
           fill="none"
-          className="h-16 w-16 text-teal-700"
-          stroke="currentColor"
+          className="h-14 w-14"
           strokeWidth="3"
           strokeLinecap="round"
           strokeLinejoin="round"
         >
-          <rect x="14" y="28" width="36" height="27" rx="7" fill="currentColor" fillOpacity="0.1" />
-          <path d="M22 28v-7a10 10 0 0 1 20 0v7" />
-          <path d="M32 38v7" />
-          <circle cx="32" cy="37" r="2" fill="currentColor" stroke="none" />
+          <path d="M22 28v-7a10 10 0 0 1 20 0v7" stroke="#ffffff" />
+          <rect x="14" y="28" width="36" height="27" rx="7" fill="#0e90a2" stroke="#ffffff" />
+          <path d="M32 38v7" stroke="#062f3a" />
+          <circle cx="32" cy="37" r="2" fill="#062f3a" stroke="none" />
+          <circle cx="45" cy="31" r="2" fill="#5eead4" stroke="none" />
         </svg>
       </div>
     </div>
@@ -81,149 +66,94 @@ export default async function Login({
           : "";
 
   return (
-    <main className="login-page relative min-h-screen overflow-hidden px-4 py-6 text-slate-800 sm:px-6 lg:px-8">
+    <main className="login-page relative min-h-screen overflow-hidden px-4 py-4 text-white sm:px-6 sm:py-6">
       <div aria-hidden="true" className="login-grid absolute inset-0" />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -left-32 -top-32 h-96 w-96 rounded-full bg-teal-200/25 blur-3xl"
+        className="pointer-events-none absolute -left-32 -top-32 h-96 w-96 rounded-full bg-teal-400/10 blur-3xl"
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -bottom-40 -right-32 h-[30rem] w-[30rem] rounded-full bg-teal-100/20 blur-3xl"
+        className="pointer-events-none absolute -bottom-40 -right-32 h-[30rem] w-[30rem] rounded-full bg-teal-300/10 blur-3xl"
       />
 
-      <div className="relative mx-auto flex min-h-[calc(100vh-3rem)] max-w-6xl items-center">
-        <section className="login-card relative grid w-full overflow-hidden rounded-[2rem] border border-white/90 lg:grid-cols-[0.92fr_1.08fr]">
-          <div className="login-brand-panel relative z-10 hidden flex-col overflow-hidden border-r border-white/20 p-10 lg:flex">
+      <div className="relative mx-auto flex min-h-[calc(100vh-2rem)] max-w-5xl items-center justify-center sm:min-h-[calc(100vh-3rem)]">
+        <section className="login-card relative grid w-full overflow-hidden rounded-[1.75rem] border border-white/10 md:min-h-[430px] md:grid-cols-[0.82fr_1.18fr]">
+          <div className="login-brand-panel relative hidden flex-col justify-between overflow-hidden p-8 md:flex">
             <div aria-hidden="true" className="login-brand-gloss absolute inset-0" />
-            <div className="relative z-10">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-white/70">
-                ACTI Control Center
-              </p>
-            </div>
-            <div className="relative z-10 my-auto py-10">
+            <div className="relative z-10 flex flex-1 items-center justify-center py-4">
               <LockIllustration />
-              <p className="mt-8 text-[11px] font-semibold uppercase tracking-[0.24em] text-white/70">
-                Secure access
-              </p>
-              <h1 className="mt-4 max-w-sm text-4xl font-bold leading-[1.08] tracking-[-0.045em] text-white">
-                Your membership,
-                <span className="mt-2 block text-white">in one secure place.</span>
-              </h1>
-              <p className="mt-5 max-w-sm text-sm leading-6 text-white/75">
-                Apply for membership, upload your proof securely, and keep your
-                certificate and membership ID in one place.
-              </p>
-              <ul className="mt-6 space-y-3">
-                {features.map((feature, index) => (
-                  <li key={feature.title} className="flex items-start gap-3">
-                    <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full border border-white/30 bg-white/10 text-[10px] font-semibold text-white">
-                      {index + 1}
-                    </span>
-                    <div>
-                      <p className="text-xs font-semibold text-white">{feature.title}</p>
-                      <p className="mt-0.5 text-[11px] leading-5 text-white/70">
-                        {feature.description}
-                      </p>
-                    </div>
-                  </li>
-                ))}
-              </ul>
             </div>
-            <div className="relative z-10 flex items-center justify-between border-t border-white/20 pt-5 text-[11px] text-white/60">
-              <span>ACTI Membership Portal</span>
+            <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 border-t border-white/15 pt-5 text-[11px] text-white/60">
+              <span className="font-semibold uppercase tracking-[0.2em]">Secure access</span>
               <span className="inline-flex items-center gap-2">
-                <span className="h-2 w-2 rounded-full bg-teal-200" />
+                <span className="h-2 w-2 rounded-full bg-teal-300" />
                 System protected
               </span>
             </div>
           </div>
 
-          <div className="login-form-panel relative bg-white p-6 sm:p-10 lg:p-12">
+          <div className="login-form-panel relative p-6 text-white sm:p-8 lg:p-10">
             <div aria-hidden="true" className="login-form-gloss absolute inset-0" />
             <div className="relative z-10 mx-auto flex min-h-full max-w-md flex-col">
-              <div className="flex items-center justify-between gap-4">
-                <Brand />
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <Brand inverse />
                 <Link
                   href="/"
-                  className="rounded-lg px-2 py-1 text-xs font-medium text-slate-500 transition hover:bg-slate-100 hover:text-teal-700"
+                  className="rounded-lg px-2 py-1 text-xs font-medium text-white/65 transition hover:bg-white/10 hover:text-white"
                 >
                   Back to home
                 </Link>
               </div>
 
-              <div className="my-auto py-10">
-                <div className="inline-flex items-center gap-2 rounded-full border border-teal-200 bg-teal-50 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-teal-700">
-                  <span className="h-1.5 w-1.5 rounded-full bg-teal-500" />
-                  Secure member access
-                </div>
-                <h2 className="mt-6 text-3xl font-bold tracking-[-0.04em] text-slate-900 sm:text-4xl">
-                  Welcome back
-                </h2>
-                <p className="mt-3 text-sm leading-6 text-slate-500">
+              <div className="my-auto py-4 sm:py-5">
+                <h1 className="max-w-sm text-2xl font-bold leading-[1.12] tracking-[-0.04em] text-white sm:text-3xl">
+                  Accounting Certification &amp; Training Institute
+                </h1>
+                <p className="mt-3 text-sm leading-6 text-white/70">
                   Sign in with the Google account registered to your membership.
                 </p>
 
                 {error && (
                   <div
                     role="alert"
-                    className="mt-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm leading-6 text-red-700"
+                    className="mt-5 rounded-xl border border-red-200/30 bg-red-950/30 px-4 py-3 text-sm leading-6 text-red-100"
                   >
                     {error}
                   </div>
                 )}
 
                 {isOAuthError && googleCallbackUrl && (
-                  <div className="mt-3 rounded-xl border border-teal-200 bg-teal-50/70 px-4 py-3 text-xs leading-5 text-slate-600">
-                    <p className="font-semibold text-teal-800">Authorized redirect URI for this deployment</p>
-                    <code className="mt-2 block break-all rounded-lg border border-teal-100 bg-white/80 px-3 py-2 font-medium text-teal-800">
+                  <div className="mt-4 rounded-xl border border-white/15 bg-white/5 px-4 py-3 text-xs leading-5 text-white/75">
+                    <p className="font-semibold text-white">Authorized redirect URI for this deployment</p>
+                    <code className="mt-2 block break-all rounded-lg border border-white/10 bg-black/10 px-3 py-2 font-medium text-white/80">
                       {googleCallbackUrl}
                     </code>
-                    <p className="mt-2 text-slate-500">
+                    <p className="mt-2 text-white/60">
                       Add this exact URL under Google Cloud Console → APIs &amp; Services → Credentials → OAuth client → Authorized redirect URIs.
                     </p>
                   </div>
                 )}
 
-                <div className="mt-8">
+                <div className="mt-5">
                   <SignInButton />
                 </div>
-
-                <div className="mt-6 flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50/80 px-4 py-3">
-                  <svg
-                    aria-hidden="true"
-                    viewBox="0 0 24 24"
-                    className="mt-0.5 h-4 w-4 shrink-0 text-teal-600"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.8"
-                  >
-                    <rect x="5" y="10" width="14" height="10" rx="2" />
-                    <path d="M8 10V7a4 4 0 0 1 8 0v3" />
-                  </svg>
-                  <p className="text-xs leading-5 text-slate-500">
-                    Your Google account is used only to verify your membership and role.
-                  </p>
-                </div>
+                <p className="mt-4 text-center text-xs text-white/60">
+                  Protected by secure verification
+                </p>
+                <p className="mt-3 text-center text-[11px] leading-4 text-white/50">
+                  Google verifies your membership and role.
+                </p>
               </div>
 
-              <div className="border-t border-slate-200 pt-5">
-                <Link href="/apply" className="mb-3 inline-block text-xs font-medium text-teal-700 underline">
-                  Preview the sample membership application PDF
-                </Link>
-                <p className="text-sm font-semibold text-slate-800">Don&apos;t have access yet?</p>
-                <p className="mt-1 text-xs leading-5 text-slate-500">
-                  Ask your program administrator to register your email first.
+              <div className="border-t border-white/15 pt-3">
+                <p className="text-[11px] leading-4 text-white/60">
+                  <span className="font-semibold text-white">Don&apos;t have access yet?</span> Ask your administrator to register your email.
                 </p>
               </div>
             </div>
           </div>
         </section>
-      </div>
-
-      <div className="relative mx-auto mt-5 flex max-w-6xl flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
-        <span>ACTI Control Center · Membership Portal</span>
-        <span>Registered passers and administrators only</span>
       </div>
     </main>
   );

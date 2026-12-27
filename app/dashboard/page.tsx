@@ -24,7 +24,7 @@ export default async function Dashboard() {
   const passer = await getPasserByEmail(session.user.email);
   if (!passer) {
     return (
-      <main className="grid min-h-screen place-items-center px-4 py-8">
+      <main className="student-portal grid min-h-screen place-items-center px-4 py-8">
         <div className="w-full max-w-lg rounded-2xl border bg-white p-6 text-center shadow-sm sm:p-8">
           <h1 className="text-2xl font-bold text-slate-900">Account not registered</h1>
           <p className="mt-3 text-sm leading-6 text-slate-600">

@@ -59,7 +59,7 @@ export default function MembershipWorkspace({
         </button>
         <Link
           href="/admin/tracking"
-          className="inline-flex items-center gap-2 rounded-xl bg-[#0e90a2] px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-[#0b7f90]"
+          className="btn-primary inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-medium shadow-sm transition"
         >
           <span aria-hidden="true">↗</span>
           Tracking &amp; Email

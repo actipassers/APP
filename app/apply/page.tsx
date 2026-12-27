@@ -21,7 +21,7 @@ const steps = [
 
 export default function ApplyPage() {
   return (
-    <main className="min-h-screen bg-[#f5f9fa] text-slate-800">
+    <main className="min-h-screen bg-[#f3f7f7] text-slate-800">
       <header className="border-b border-slate-200 bg-white/90">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
           <Brand />
