@@ -28,6 +28,7 @@ const proof = require("../lib/proof-upload.ts");
 const httpSecurity = require("../lib/http-security.ts");
 const membership = require("../lib/membership.ts");
 const documents = require("../lib/documents.ts");
+const applicationPdf = require("../lib/application-pdf.ts");
 
 const actualStubs = {
   "@/lib/workflow": workflow,
@@ -37,6 +38,14 @@ const actualStubs = {
   "@/lib/http-security": httpSecurity,
   "@/lib/membership": membership,
   "@/lib/documents": documents,
+  "@/lib/application-pdf": applicationPdf,
+  "@/lib/application-pdf-drive": {
+    applicationPdfPreviewUrl: (id) => `/api/applications/${encodeURIComponent(id)}/pdf`,
+    saveApplicationPdfToDrive: async ({ application }) => ({
+      status: "not_configured",
+      previewUrl: `/api/applications/${encodeURIComponent(application.application_id)}/pdf`,
+    }),
+  },
   "@/lib/google/sheets": {},
   "@/lib/google/drive": {},
   "@/lib/notification-service": {
@@ -371,6 +380,7 @@ async function testExportRoute() {
 async function testApplicationRoute() {
   let added;
   let notifications = 0;
+  let automaticDriveWrites = 0;
   const route = loadRoute("app/api/applications/route.ts", {
     "@/lib/session": { getSession: async () => studentSession },
     "@/lib/google/sheets": {
@@ -388,16 +398,28 @@ async function testApplicationRoute() {
         return { status: "skipped", provider: "test" };
       },
     },
+    "@/lib/application-pdf-drive": {
+      applicationPdfPreviewUrl: (id) => `/api/applications/${id}/pdf`,
+      saveApplicationPdfToDrive: async () => {
+        automaticDriveWrites += 1;
+        throw new Error("Application submission must not auto-upload");
+      },
+    },
   });
+  process.env.GOOGLE_APPLICATION_PDF_FOLDER_ID = "configured-test-folder";
   const response = await route.POST(
     jsonRequest("https://example.com/api/applications", {
       testimonial: "A useful experience",
     }),
   );
+  delete process.env.GOOGLE_APPLICATION_PDF_FOLDER_ID;
   assert.strictEqual(response.status, 201);
   assert.strictEqual(added.email, passer.email);
   assert.strictEqual(notifications, 1);
-  assert.strictEqual((await bodyOf(response)).notificationStatus, "skipped");
+  assert.strictEqual(automaticDriveWrites, 0);
+  const responseBody = await bodyOf(response);
+  assert.strictEqual(responseBody.notificationStatus, "skipped");
+  assert.strictEqual(responseBody.applicationPdf.driveUrl, undefined);
 
   const unauthorizedRoute = loadRoute("app/api/applications/route.ts", {
     "@/lib/session": { getSession: async () => null },
@@ -483,6 +505,134 @@ async function testApplicationRoute() {
     testimonial: "Corrected testimonial",
     actorEmail: passer.email,
   });
+}
+
+async function testApplicationPdfRoute() {
+  const sheets = {
+    getApplicationById: async () => application,
+    getPasserByEmail: async () => passer,
+    getPasserById: async () => passer,
+    getPrograms: async () => [],
+  };
+  const route = loadRoute("app/api/applications/[id]/pdf/route.ts", {
+    "@/lib/session": { getSession: async () => studentSession },
+    "@/lib/google/sheets": sheets,
+  });
+  const own = await route.GET(
+    new NextRequest("https://example.com/api/applications/A1/pdf"),
+    { params: { id: "A1" } },
+  );
+  assert.strictEqual(own.status, 200);
+  assert.match(own.headers.get("content-type") || "", /application\/pdf/);
+  const buffer = Buffer.from(await own.arrayBuffer());
+  assert.strictEqual(buffer.subarray(0, 5).toString(), "%PDF-");
+
+  const anonymousRoute = loadRoute("app/api/applications/[id]/pdf/route.ts", {
+    "@/lib/session": { getSession: async () => null },
+  });
+  const anonymous = await anonymousRoute.GET(
+    new NextRequest("https://example.com/api/applications/A1/pdf"),
+    { params: { id: "A1" } },
+  );
+  assert.strictEqual(anonymous.status, 401);
+
+  const otherStudent = {
+    user: { email: "other@example.com", role: "passer" },
+  };
+  const forbiddenRoute = loadRoute("app/api/applications/[id]/pdf/route.ts", {
+    "@/lib/session": { getSession: async () => otherStudent },
+    "@/lib/google/sheets": {
+      ...sheets,
+      getPasserByEmail: async () => ({
+        ...passer,
+        passer_id: "P2",
+        email: "other@example.com",
+      }),
+    },
+  });
+  const forbidden = await forbiddenRoute.GET(
+    new NextRequest("https://example.com/api/applications/A1/pdf"),
+    { params: { id: "A1" } },
+  );
+  assert.strictEqual(forbidden.status, 403);
+
+  const notConfiguredRoute = loadRoute("app/api/applications/[id]/pdf/route.ts", {
+    "@/lib/session": { getSession: async () => studentSession },
+    "@/lib/google/sheets": sheets,
+    "@/lib/application-pdf-drive": {
+      applicationPdfPreviewUrl: (id) => `/api/applications/${id}/pdf`,
+      saveApplicationPdfToDrive: async () => ({
+        status: "not_configured",
+        previewUrl: "/api/applications/A1/pdf",
+      }),
+    },
+  });
+  const notConfigured = await notConfiguredRoute.POST(
+    jsonRequest("https://example.com/api/applications/A1/pdf", {}),
+    { params: { id: "A1" } },
+  );
+  assert.strictEqual(notConfigured.status, 503);
+}
+
+async function testFontSettingsRoute() {
+  const studentRoute = loadRoute("app/api/admin/settings/route.ts", {
+    "@/lib/session": { getSession: async () => studentSession },
+    "@/lib/google/app-data": {
+      getFontSize: async () => "medium",
+      isAppDataConfigured: () => true,
+      saveFontSize: async () => "medium",
+    },
+  });
+  assert.strictEqual((await studentRoute.GET()).status, 403);
+  assert.strictEqual(
+    (await studentRoute.PUT(jsonRequest("https://example.com/api/admin/settings", { fontSize: "large" }))).status,
+    403,
+  );
+
+  const anonymousRoute = loadRoute("app/api/admin/settings/route.ts", {
+    "@/lib/session": { getSession: async () => null },
+    "@/lib/google/app-data": {},
+  });
+  assert.strictEqual((await anonymousRoute.GET()).status, 403);
+
+  let savedFontSize = "";
+  const adminRoute = loadRoute("app/api/admin/settings/route.ts", {
+    "@/lib/session": { getSession: async () => adminSession },
+    "@/lib/google/app-data": {
+      getFontSize: async () => "large",
+      isAppDataConfigured: () => true,
+      saveFontSize: async (value) => {
+        if (!["small", "medium", "large"].includes(value)) {
+          throw new Error("Choose small, medium, or large font size.");
+        }
+        savedFontSize = value;
+        return value;
+      },
+    },
+  });
+  const getResponse = await adminRoute.GET();
+  assert.strictEqual(getResponse.status, 200);
+  assert.strictEqual((await getResponse.json()).fontSize, "large");
+  assert.strictEqual(
+    (await adminRoute.PUT(
+      jsonRequest("https://example.com/api/admin/settings", { fontSize: "large" }, {
+        cookie: "",
+        "x-csrf-token": "",
+      }),
+    )).status,
+    403,
+  );
+  assert.strictEqual(
+    (await adminRoute.PUT(
+      jsonRequest("https://example.com/api/admin/settings", { fontSize: "huge" }),
+    )).status,
+    400,
+  );
+  const putResponse = await adminRoute.PUT(
+    jsonRequest("https://example.com/api/admin/settings", { fontSize: "small" }),
+  );
+  assert.strictEqual(putResponse.status, 200);
+  assert.strictEqual(savedFontSize, "small");
 }
 
 async function testRenewalRoute() {
@@ -618,6 +768,8 @@ async function main() {
   await testDocumentRoute();
   await testExportRoute();
   await testApplicationRoute();
+  await testApplicationPdfRoute();
+  await testFontSettingsRoute();
   await testRenewalRoute();
   await testPaymentRoute();
   console.log("API route tests: all passed");

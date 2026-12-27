@@ -18,6 +18,9 @@ export default function ApplyForm({
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   const [notificationStatus, setNotificationStatus] = useState<string>("");
+  const [pdfResult, setPdfResult] = useState<{
+    previewUrl?: string;
+  } | null>(null);
   const [error, setError] = useState("");
   const router = useRouter();
 
@@ -43,11 +46,15 @@ export default function ApplyForm({
       const data = (await response.json().catch(() => ({}))) as {
         error?: string;
         notificationStatus?: string;
+        applicationPdf?: {
+          previewUrl?: string;
+        };
       };
       if (!response.ok) {
         throw new Error(data.error || (editing ? "Could not save changes." : "Failed to apply."));
       }
       setNotificationStatus(data.notificationStatus || "");
+      setPdfResult(data.applicationPdf || null);
       setDone(true);
       router.refresh();
     } catch (cause) {
@@ -75,6 +82,21 @@ export default function ApplyForm({
               : notificationStatus === "failed"
                 ? "The confirmation email could not be sent; your application is still saved."
                 : "Email notifications are not configured; your application is saved on this dashboard."}
+          </p>
+        )}
+        {!editing && pdfResult?.previewUrl && (
+          <a
+            href={pdfResult.previewUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="mt-3 inline-block text-xs font-semibold text-teal-800 underline"
+          >
+            Preview your application PDF ↗
+          </a>
+        )}
+        {!editing && pdfResult?.previewUrl && (
+          <p className="mt-2 text-xs leading-5 text-teal-800">
+            You can save a PDF copy from your dashboard after reviewing it.
           </p>
         )}
       </div>

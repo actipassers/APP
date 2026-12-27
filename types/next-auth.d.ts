@@ -3,6 +3,8 @@ import "next-auth/jwt";
 
 declare module "next-auth" {
   interface Session {
+    /** Internal, non-enumerable server-side ID used for single-session checks. */
+    sessionId?: string;
     user: {
       name?: string | null;
       email?: string | null;
@@ -12,6 +14,7 @@ declare module "next-auth" {
   }
   interface User {
     role?: "admin" | "passer" | null;
+    sessionId?: string;
   }
 }
 
@@ -19,5 +22,6 @@ declare module "next-auth/jwt" {
   interface JWT {
     email?: string;
     role?: "admin" | "passer" | null;
+    sessionId?: string;
   }
 }

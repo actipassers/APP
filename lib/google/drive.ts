@@ -49,6 +49,8 @@ export interface ProofDriveOptions {
   programCode: string;
   batch: string;
   viewerEmails?: string[];
+  /** Optional separate destination; never falls back to a member Sheet. */
+  rootFolderId?: string;
 }
 
 export async function uploadToDrive(
@@ -57,8 +59,15 @@ export async function uploadToDrive(
   mime: string,
   options: ProofDriveOptions,
 ): Promise<{ id: string; url: string }> {
-  const rootFolder = process.env.GOOGLE_DRIVE_FOLDER_ID || "";
-  if (!rootFolder) throw new Error("GOOGLE_DRIVE_FOLDER_ID is not configured.");
+  const rootFolder =
+    options.rootFolderId?.trim() || process.env.GOOGLE_DRIVE_FOLDER_ID || "";
+  if (!rootFolder) {
+    throw new Error(
+      options.rootFolderId
+        ? "The application PDF Drive folder is not configured."
+        : "GOOGLE_DRIVE_FOLDER_ID is not configured.",
+    );
+  }
   if (!name.trim()) throw new Error("A proof filename is required.");
 
   const programFolder = normalizeFolderComponent(

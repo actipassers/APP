@@ -32,7 +32,9 @@ reference.
 ## Key routes
 - `/` — landing
 - `/login` — Google sign-in (passers + admins)
-- `/dashboard` — member: apply/edit testimonial, upload or replace proof, review feedback,
+- `/apply` — public application guide and synthetic sample PDF (no real member data)
+- `/demo` — read-only fictional student and admin dashboard overviews (`?view=student` or `?view=admin`); no Google data or writes
+- `/dashboard` — member: apply/edit testimonial, preview/save own application PDF, upload or replace proof, review feedback,
   document history, validity, and renewal/activity history
 - `/p/[token]` — QR public profile with full name, program code, photo,
   validity summary, and Member Profile / Membership Information tabs. The
@@ -42,6 +44,7 @@ reference.
 - `/admin/import` — upload an `.xlsx`/`.csv` passer file or paste a public
   Google Sheet link (maximum 5 MB / 5,000 rows)
 - `/admin/programs` — edit per-program bank account + fee
+- `/admin/settings` — admin-only global font size and session-policy information
 - `/admin/monitoring` — summary cards, search/status/program/batch filters,
   filtered `.xlsx` export, combined application + proof review, scoped correction
   feedback, manual tracking updates, notification delivery history, activity
@@ -62,7 +65,8 @@ reference.
 - `npm run test:workflow` — application edit/resubmit/review states and document authorization
 - `npm run test:operations` — combined review transitions, filters, XLSX/CSV import/export, and email templates
 - `npm run test:sheets-workflow` — mocked Sheet migrations, review/tracking audits, and renewal replay protection
-- `npm run test:routes` — mocked admin/student API authorization, validation, review, tracking, export, and uploads
+- `npm run test:routes` — mocked admin/student API authorization, validation, review, tracking, export, uploads, PDF ownership, and font settings
+- `npm run test:app-features` — synthetic PDF generation, font validation, session revocation, and storage safeguards
 - `npm run lint`, `npx tsc --noEmit`, and `npm run build`
 
 ## Operational notes

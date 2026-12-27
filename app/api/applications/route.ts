@@ -17,6 +17,7 @@ import {
   membershipDashboardUrl,
   notifyStudent,
 } from "@/lib/notification-service";
+import { applicationPdfPreviewUrl } from "@/lib/application-pdf-drive";
 
 export const dynamic = "force-dynamic";
 
@@ -62,6 +63,13 @@ export async function POST(request: NextRequest) {
     batch: passer.batch || "",
     testimonial,
   });
+
+  // Do not upload a student PDF as a side effect of applying. The student can
+  // explicitly save a copy from the dashboard after reviewing the preview.
+  const applicationPdf = {
+    previewUrl: applicationPdfPreviewUrl(application.application_id),
+  };
+
   const notification = await notifyStudent({
     event: "application.submitted",
     entityType: "application",
@@ -78,7 +86,7 @@ export async function POST(request: NextRequest) {
   revalidatePath("/dashboard");
   revalidatePath("/admin/monitoring");
   return NextResponse.json(
-    { application, notificationStatus: notification.status },
+    { application, notificationStatus: notification.status, applicationPdf },
     { status: 201 },
   );
 }

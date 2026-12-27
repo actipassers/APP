@@ -22,6 +22,7 @@ import {
 } from "@/lib/workflow";
 import { formatActivityAction, formatTimestamp } from "@/lib/format";
 import ApplyForm from "./ApplyForm";
+import ApplicationPdfActions from "./ApplicationPdfActions";
 import Brand from "./Brand";
 import ProofUpload from "./ProofUpload";
 import SignOutButton from "./SignOutButton";
@@ -52,6 +53,8 @@ export default function StudentDashboard({
   logs,
   renewalLogs,
   surveyUrl,
+  applicationPdfUrl = "",
+  driveConfigured = false,
 }: {
   passer: Passer;
   program?: Program;
@@ -61,6 +64,8 @@ export default function StudentDashboard({
   logs: ActivityLog[];
   renewalLogs: RenewalLog[];
   surveyUrl: string;
+  applicationPdfUrl?: string;
+  driveConfigured?: boolean;
 }) {
   const color = program?.theme_color || "#0E7490";
   const workflow = getApplicationWorkflowState(application, payments);
@@ -95,9 +100,9 @@ export default function StudentDashboard({
   const documentPayments = [...payments].reverse();
 
   return (
-    <main className="min-h-screen bg-[#f6faf9] text-slate-800">
+    <main className="student-portal min-h-screen text-slate-800">
       <div className="h-1.5" style={{ backgroundColor: color }} />
-      <header className="border-b border-slate-200 bg-white">
+      <header className="sticky top-0 z-20 border-b border-white/80 bg-white/85 backdrop-blur-xl">
         <div className="mx-auto flex max-w-5xl flex-col gap-4 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <Brand />
           <nav aria-label="Student navigation" className="flex flex-wrap items-center gap-2 text-sm">
@@ -111,10 +116,11 @@ export default function StudentDashboard({
 
       <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 sm:py-8">
         <section
-          className="overflow-hidden rounded-3xl p-6 text-white shadow-sm sm:p-8"
+          className="relative overflow-hidden rounded-[2rem] border border-white/70 p-6 text-white shadow-lg shadow-teal-950/10 sm:p-8"
           style={{ backgroundColor: color }}
         >
-          <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
+          <div aria-hidden="true" className="student-hero-gloss pointer-events-none absolute inset-0" />
+          <div className="relative z-10 flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
             <div className="min-w-0">
               <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/70">
                 My membership
@@ -275,6 +281,13 @@ export default function StudentDashboard({
                 </div>
               )}
             </div>
+            {application && (
+              <ApplicationPdfActions
+                applicationId={application.application_id}
+                initialDriveUrl={applicationPdfUrl}
+                driveConfigured={driveConfigured}
+              />
+            )}
           </section>
 
           <section className="rounded-2xl border bg-white p-5 shadow-sm sm:p-6" aria-labelledby="proof-heading">

@@ -82,6 +82,20 @@ master-Sheet writes or Drive uploads.
   `you@gmail.com | admin`. This initial row is necessary because an admin must
   already exist before the app can grant admin access.
 
+### Optional synthetic app-data and application-PDF destinations
+
+- `/apply` provides a public, synthetic sample PDF. It contains placeholder data
+  only. Authenticated students can preview their own application PDF from the
+  dashboard; the PDF endpoint checks the passer-ID ownership first.
+- `GOOGLE_APP_DATA_SHEET_ID` is for an explicitly authorized, dedicated
+  synthetic/non-production Sheet only. It stores font settings, session history,
+  and application-document metadata. It must never be the master member Sheet;
+  the app refuses that configuration and has no master-Sheet fallback.
+- `GOOGLE_APPLICATION_PDF_FOLDER_ID` is an optional, separately authorized Drive
+  destination for generated application PDFs. It is not a personal-Drive upload
+  flow. Application submission never uploads automatically; the student must
+  choose **Save PDF** after reviewing the preview. No folder means preview only.
+
 ## 6. NextAuth and public URLs
 - `NEXTAUTH_SECRET`: a long random string, for example
   `openssl rand -base64 32`. Verify that it is present in Vercel without

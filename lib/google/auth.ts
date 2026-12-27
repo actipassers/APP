@@ -1,7 +1,13 @@
+import { randomUUID } from "crypto";
 import type { NextAuthOptions } from "next-auth";
 import GoogleProvider from "next-auth/providers/google";
 import { getAuthErrorDetails } from "../auth-utils";
 import { getPasserByEmail, isAdminEmail } from "./sheets";
+import {
+  isAppDataConfigured,
+  registerSession,
+  revokeSession,
+} from "./app-data";
 
 async function roleFor(email: string): Promise<"admin" | "passer" | null> {
   if (await isAdminEmail(email)) return "admin";
@@ -33,6 +39,16 @@ export const authOptions: NextAuthOptions = {
     // Do not enable debug output: it can include OAuth URLs and cookies.
     debug() {},
   },
+  events: {
+    async signOut({ token }) {
+      if (!isAppDataConfigured() || !token?.email || !token?.sessionId) return;
+      try {
+        await revokeSession(token.email, token.sessionId);
+      } catch {
+        console.error("ACTI session revocation failed");
+      }
+    },
+  },
   callbacks: {
     async signIn({ user }) {
       const email = user.email;
@@ -41,6 +57,17 @@ export const authOptions: NextAuthOptions = {
         const role = await roleFor(email);
         if (!role) return false;
         user.role = role;
+        if (isAppDataConfigured()) {
+          const sessionId = randomUUID();
+          try {
+            await registerSession(email, sessionId);
+            user.sessionId = sessionId;
+          } catch {
+            // Fail closed when the dedicated session store cannot be written.
+            console.error("ACTI session registry write failed");
+            return false;
+          }
+        }
         return true;
       } catch (error) {
         // Missing credentials or an unreachable sheet must not grant access.
@@ -56,6 +83,8 @@ export const authOptions: NextAuthOptions = {
       if (user?.email) {
         token.email = user.email;
         if (user.role) token.role = user.role;
+        if (user.sessionId) token.sessionId = user.sessionId;
+        else delete token.sessionId;
       }
       if (token.email && !token.role) {
         try {
@@ -71,6 +100,14 @@ export const authOptions: NextAuthOptions = {
       return token;
     },
     async session({ session, token }) {
+      // Keep the internal ID available to getServerSession, but omit it from
+      // NextAuth's JSON response to /api/auth/session.
+      Object.defineProperty(session, "sessionId", {
+        value: token.sessionId,
+        enumerable: false,
+        configurable: true,
+        writable: true,
+      });
       if (session.user) {
         session.user.email = (token.email as string) ?? session.user.email;
         session.user.role = (token.role as "admin" | "passer" | null) ?? null;

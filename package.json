@@ -17,7 +17,8 @@
     "test:workflow": "node scripts/test-workflow.js",
     "test:operations": "node scripts/test-operations.js",
     "test:sheets-workflow": "node scripts/test-sheets-workflow.js",
-    "test:routes": "node scripts/test-routes.js"
+    "test:routes": "node scripts/test-routes.js",
+    "test:app-features": "node scripts/test-app-features.js"
   },
   "dependencies": {
     "@fontsource/poppins": "^6.0.0",
@@ -28,6 +29,7 @@
     "googleapis": "^144.0.0",
     "next": "^14.2.35",
     "next-auth": "^4.24.15",
+    "pdf-lib": "^1.17.1",
     "qrcode": "1.5.4",
     "react": "18.3.1",
     "react-dom": "18.3.1"

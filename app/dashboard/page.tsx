@@ -12,6 +12,7 @@ import {
 import StudentDashboard from "@/components/StudentDashboard";
 import SignOutButton from "@/components/SignOutButton";
 import { ownsApplication, ownsAuditRecord } from "@/lib/workflow";
+import { getApplicationDocument } from "@/lib/google/app-data";
 
 export const dynamic = "force-dynamic";
 
@@ -60,6 +61,9 @@ export default async function Dashboard() {
   const ownLogs = activityLogs.filter((log) => ownsAuditRecord(log, passer));
   const ownRenewalLogs = renewalLogs.filter((log) => ownsAuditRecord(log, passer));
   const program = programs.find((item) => item.code === passer.program_code);
+  const applicationDocument = application
+    ? await getApplicationDocument(application.application_id).catch(() => null)
+    : null;
 
   return (
     <StudentDashboard
@@ -71,6 +75,8 @@ export default async function Dashboard() {
       logs={ownLogs}
       renewalLogs={ownRenewalLogs}
       surveyUrl={process.env.GOOGLE_FORM_URL || ""}
+      applicationPdfUrl={applicationDocument?.file_url || ""}
+      driveConfigured={Boolean(process.env.GOOGLE_APPLICATION_PDF_FOLDER_ID)}
     />
   );
 }

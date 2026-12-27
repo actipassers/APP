@@ -5,6 +5,7 @@ import "@fontsource/poppins/600.css";
 import "@fontsource/poppins/700.css";
 import "./globals.css";
 import type { Metadata } from "next";
+import FontSizeController from "@/components/FontSizeController";
 
 export const metadata: Metadata = {
   title: "ACTI Control Center — Membership Portal",
@@ -18,8 +19,9 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en">
+    <html lang="en" data-font-size="medium">
       <body className="font-sans bg-slate-50 text-slate-800 min-h-screen antialiased">
+        <FontSizeController />
         {children}
       </body>
     </html>

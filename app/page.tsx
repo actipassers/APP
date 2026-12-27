@@ -42,6 +42,18 @@ export default function Home() {
             <Brand inverse />
             <nav aria-label="Main navigation" className="flex items-center gap-2 sm:gap-4">
               <Link
+                href="/apply"
+                className="rounded-xl px-3 py-2 text-sm font-medium text-teal-50 transition hover:bg-white/10 hover:text-white"
+              >
+                Application guide
+              </Link>
+              <Link
+                href="/demo"
+                className="rounded-xl px-3 py-2 text-sm font-medium text-teal-50 transition hover:bg-white/10 hover:text-white"
+              >
+                Sample overview
+              </Link>
+              <Link
                 href="/login"
                 className="btn-primary inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-200 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0d5961]"
               >

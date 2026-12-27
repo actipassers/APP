@@ -9,6 +9,7 @@ import SignOutButton from "./SignOutButton";
 const links = [
   { href: "/admin/import", label: "Import Passers", icon: "import" },
   { href: "/admin/programs", label: "Programs & Banks", icon: "programs" },
+  { href: "/admin/settings", label: "Settings", icon: "settings" },
   { href: "/admin/monitoring", label: "Monitoring", icon: "monitoring" },
   { href: "/admin/renewals", label: "Renewals", icon: "renewals" },
   { href: "/admin/pages", label: "Student Pages", icon: "pages" },
@@ -19,6 +20,7 @@ type IconName = (typeof links)[number]["icon"];
 const iconPaths: Record<IconName, string[]> = {
   import: ["M12 3v12", "m8 11 4 4 4-4", "M5 21h14"],
   programs: ["M4 10h16", "M6 10v8", "M10 10v8", "M14 10v8", "M18 10v8", "M3 21h18", "m12 3 9 5H3l9-5Z"],
+  settings: ["M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z", "M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-2.8 2.8-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.6v.2h-4V21a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1L4.2 17l.1-.1a1.7 1.7 0 0 0 .3-1.9A1.7 1.7 0 0 0 3 14H2.8v-4H3a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9L4.2 7 7 4.2l.1.1a1.7 1.7 0 0 0 1.9.3A1.7 1.7 0 0 0 10 3V2.8h4V3a1.7 1.7 0 0 0 1 1.6 1.7 1.7 0 0 0 1.9-.3l.1-.1L19.8 7l-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.6 1h.2v4H21a1.7 1.7 0 0 0-1.6 1Z"],
   monitoring: ["M4 19V5", "M4 19h16", "m7 15 4-5 3 3 5-7"],
   renewals: ["M20 11a8 8 0 1 0-2.3 5.7", "M20 4v7h-7"],
   pages: ["M6 3h9l4 4v14H6z", "M14 3v5h5", "M9 13h7", "M9 17h7"],
