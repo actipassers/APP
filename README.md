@@ -34,7 +34,11 @@ reference.
 - `/dashboard` — member: apply/edit, upload or replace proof, review feedback,
   document history, validity, and renewal/activity history
 - `/directory` — public passers directory (grouped by program)
-- `/p/[token]` — public profile / certificate page (what the QR points to)
+- `/p/[token]` — QR public profile with full name, program code, photo,
+  validity summary, and Member Profile / Membership Information tabs. The
+  public payload omits email, page title, LMS URL, and internal page IDs;
+  full membership details remain protected by the published-page password
+  when one is configured.
 - `/admin/import` — paste a public Google Sheet link to import passers
 - `/admin/programs` — edit per-program bank account + fee
 - `/admin/monitoring` — summary cards, search/status/program filters, responsive
@@ -61,6 +65,8 @@ reference.
 - `/directory` currently remains public and includes names, emails, statuses,
   batches, and profile links. Confirm the intended privacy policy before
   changing that visibility.
+- While a QR profile's membership is locked, its public summary contains only
+  `valid_from`; the full membership record is not sent to the browser.
 - Courier/J&T export and tracking-email templates are not implemented. They
   require a separately approved courier/email integration and provider details.
 - Google sign-in still requires the exact callback URL for each deployment to

@@ -175,6 +175,43 @@ const lockedPasser = publicProfile.toPublicPasser(
 assert.strictEqual(Object.hasOwn(lockedPasser, "status"), false);
 assert.strictEqual(JSON.stringify(lockedPasser).includes("member"), false);
 
+const qrPasser = publicProfile.toQrProfilePasser({
+  passer_id: "P_private",
+  program_code: "NCB",
+  full_name: "Juan Dela Cruz",
+  email: "private-qr@example.com",
+  status: "member",
+  qr_token: "qr-test",
+  imported_at: "2026-01-01T00:00:00.000Z",
+});
+assert.deepStrictEqual(qrPasser, {
+  full_name: "Juan Dela Cruz",
+  program_code: "NCB",
+  qr_token: "qr-test",
+});
+assert.strictEqual(JSON.stringify(qrPasser).includes("private-qr@example.com"), false);
+assert.strictEqual(JSON.stringify(qrPasser).includes("P_private"), false);
+
+const lockedQrPage = publicProfile.toQrProfilePage(privatePage, false);
+assert.deepStrictEqual(lockedQrPage, {
+  photo_url: "https://example.com/photo.jpg",
+  profile_content: "Public profile",
+  membership_content: "",
+  exam_status: "not_set",
+});
+assert.strictEqual(Object.hasOwn(lockedQrPage, "title"), false);
+assert.strictEqual(Object.hasOwn(lockedQrPage, "lms_url"), false);
+assert.strictEqual(Object.hasOwn(lockedQrPage, "page_id"), false);
+assert.strictEqual(JSON.stringify(lockedQrPage).includes("private membership content"), false);
+const unlockedQrPage = publicProfile.toQrProfilePage(privatePage, true);
+assert.strictEqual(unlockedQrPage.membership_content, "private membership content");
+assert.strictEqual(unlockedQrPage.exam_status, "passed");
+
+const qrSummary = publicProfile.toQrMembershipSummary(privateMembership);
+assert.deepStrictEqual(qrSummary, { valid_from: "2026-01-01" });
+assert.strictEqual(Object.hasOwn(qrSummary, "valid_until"), false);
+assert.strictEqual(publicProfile.toQrMembershipSummary(null), null);
+
 const authUtils = loadTs("lib/auth-utils.ts");
 assert.strictEqual(
   authUtils.getGoogleCallbackUrl("https://example.com/"),

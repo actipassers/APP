@@ -10,6 +10,17 @@ import type {
  * profile UI needs; do not pass the database entities to a client component.
  */
 export type PublicMembership = Pick<Membership, "valid_from" | "valid_until">;
+export type QrMembershipSummary = Pick<Membership, "valid_from">;
+
+export type QrProfilePasser = Pick<
+  Passer,
+  "full_name" | "program_code" | "qr_token"
+>;
+
+export type QrProfilePage = Pick<
+  StudentPage,
+  "photo_url" | "profile_content" | "membership_content" | "exam_status"
+>;
 
 export type PublicPasser = Pick<
   Passer,
@@ -65,6 +76,36 @@ export function toPublicMembership(
   return {
     valid_from: membership.valid_from,
     valid_until: membership.valid_until,
+  };
+}
+
+/** The QR header exposes only the membership start date, even when locked. */
+export function toQrMembershipSummary(
+  membership: Membership | null,
+): QrMembershipSummary | null {
+  if (!membership?.valid_from) return null;
+  return { valid_from: membership.valid_from };
+}
+
+/** Only the fields needed by the QR public profile are serialized. */
+export function toQrProfilePasser(passer: Passer): QrProfilePasser {
+  return {
+    full_name: passer.full_name,
+    program_code: passer.program_code,
+    qr_token: passer.qr_token,
+  };
+}
+
+/** Do not send page titles, LMS links, or internal page IDs to the QR client. */
+export function toQrProfilePage(
+  page: StudentPage,
+  includeMembership: boolean,
+): QrProfilePage {
+  return {
+    photo_url: page.photo_url,
+    profile_content: page.profile_content,
+    membership_content: includeMembership ? page.membership_content : "",
+    exam_status: includeMembership ? page.exam_status : "not_set",
   };
 }
 
