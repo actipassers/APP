@@ -72,14 +72,26 @@ export default function StudentDashboard({
     : undefined;
   const latestRejection = logs.find(
     (log) =>
-      log.action === "payment.rejected" &&
-      (!latestPayment || log.entity_id === latestPayment.payment_id),
+      (log.action === "payment.rejected" &&
+        Boolean(latestPayment) &&
+        log.entity_id === latestPayment?.payment_id) ||
+      (log.entity_id === application?.application_id &&
+        ["application.rejected", "application.corrections_requested"].includes(log.action)),
   );
+  const reviewScope = application?.review_scope || latestPayment?.review_scope ||
+    (latestRejection?.action === "application.rejected" ? "application" : "proof");
+  const reviewFeedback = application?.review_note || latestPayment?.review_note ||
+    latestRejection?.note || "";
   const membershipInfo = getMembershipInfo(membership);
   const batch = [passer.batch, application?.batch]
     .map((value) => String(value || "").trim())
     .find(Boolean) || "";
-  const resubmission = latestPayment?.status.toLowerCase() === "rejected";
+  const trackingNumber = application?.tracking_number || "";
+  const trackingStatus = application?.tracking_status || "";
+  const trackingUrl = safeHttpUrl(application?.tracking_url);
+  const resubmission =
+    latestPayment?.status.toLowerCase() === "rejected" ||
+    application?.status.toLowerCase() === "rejected";
   const documentPayments = [...payments].reverse();
 
   return (
@@ -159,14 +171,50 @@ export default function StudentDashboard({
           )}
         </section>
 
-        {!approved && latestRejection && (
+        {application && (trackingNumber || trackingStatus || trackingUrl) && (
+          <section className="mt-5 rounded-2xl border border-sky-200 bg-sky-50 p-5" aria-labelledby="tracking-heading">
+            <h2 id="tracking-heading" className="font-bold text-sky-900">Membership tracking</h2>
+            <dl className="mt-3 grid gap-3 sm:grid-cols-3">
+              <div>
+                <dt className="text-xs font-semibold text-sky-700">Status</dt>
+                <dd className="mt-1 text-sm text-sky-900">{trackingStatus || "Tracking details provided"}</dd>
+              </div>
+              <div>
+                <dt className="text-xs font-semibold text-sky-700">Tracking number</dt>
+                <dd className="mt-1 break-words text-sm text-sky-900">{trackingNumber || "Not provided"}</dd>
+              </div>
+              <div>
+                <dt className="text-xs font-semibold text-sky-700">Courier link</dt>
+                <dd className="mt-1 text-sm">
+                  {trackingUrl ? (
+                    <a href={trackingUrl} target="_blank" rel="noreferrer" className="font-medium text-teal-700 underline">
+                      Track this application ↗
+                    </a>
+                  ) : "Not provided"}
+                </dd>
+              </div>
+            </dl>
+          </section>
+        )}
+
+        {!approved && workflow === "needs_resubmission" && (latestRejection || reviewFeedback) && (
           <section role="alert" className="mt-5 rounded-2xl border border-red-200 bg-red-50 p-5">
-            <h2 className="font-bold text-red-900">Action needed on your proof</h2>
+            <h2 className="font-bold text-red-900">
+              {reviewScope === "proof"
+                ? "Action needed on your proof"
+                : reviewScope === "application"
+                  ? "Action needed on your application"
+                  : "Action needed on your application and proof"}
+            </h2>
             <p className="mt-2 text-sm leading-6 text-red-800">
-              {latestRejection.note || "Please review the admin feedback and upload a replacement proof."}
+              {reviewFeedback || "Please review the admin feedback and resubmit."}
             </p>
             <p className="mt-2 text-xs text-red-700">
-              You can edit your application and upload a new proof below. Your previous document will remain in your history.
+              {reviewScope === "proof"
+                ? "Your application is still active. You can edit your testimonial and upload a replacement proof below; your previous document remains in your history."
+                : reviewScope === "application" && latestPayment?.status.toLowerCase() === "pending"
+                  ? "You can correct your testimonial below. Your current proof remains under review, so no replacement is needed unless the admin asks for one."
+                  : "You can edit your testimonial and upload a replacement proof below when requested. Your previous document remains in your history."}
             </p>
           </section>
         )}
@@ -194,6 +242,9 @@ export default function StudentDashboard({
             />
           </ol>
         </section>
+        <p className="mt-3 text-xs leading-5 text-slate-400">
+          Status and tracking emails are sent when notifications are configured. Your dashboard always shows the latest decision and feedback.
+        </p>
 
         <div className="mt-5 grid gap-5 lg:grid-cols-2">
           <section className="rounded-2xl border bg-white p-5 shadow-sm sm:p-6" aria-labelledby="application-heading">
@@ -251,6 +302,10 @@ export default function StudentDashboard({
                 </EmptyNote>
               ) : canUpload ? (
                 <ProofUpload resubmission={resubmission} />
+              ) : application?.status.toLowerCase() === "rejected" ? (
+                <EmptyNote tone="amber">
+                  Save your application corrections first. You can then upload proof of payment here.
+                </EmptyNote>
               ) : (
                 <EmptyNote>Your administrator will update the next step when it is ready.</EmptyNote>
               )}
@@ -272,7 +327,9 @@ export default function StudentDashboard({
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
               {documentPayments.map((payment) => {
                 const submission = logs.find(
-                  (log) => log.action === "payment.submitted" && log.entity_id === payment.payment_id,
+                  (log) =>
+                    ["payment.submitted", "payment.resubmitted"].includes(log.action) &&
+                    log.entity_id === payment.payment_id,
                 );
                 const review = logs.find(
                   (log) =>
@@ -369,6 +426,16 @@ export default function StudentDashboard({
       </div>
     </main>
   );
+}
+
+function safeHttpUrl(value: string | undefined): string {
+  if (!value) return "";
+  try {
+    const url = new URL(value);
+    return ["https:", "http:"].includes(url.protocol) ? url.toString() : "";
+  } catch {
+    return "";
+  }
 }
 
 function ValidityDetail({ label, value }: { label: string; value: string }) {

@@ -1,14 +1,22 @@
 import { revalidatePath } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/session";
+import { reviewApplicationAndProof } from "@/lib/google/sheets";
+import { isHoneypotTriggered, verifyCsrfRequest } from "@/lib/http-security";
 import {
-  getPasserByEmail,
-  updatePaymentStatus,
-} from "@/lib/google/sheets";
-import { verifyCsrfRequest } from "@/lib/http-security";
+  membershipDashboardUrl,
+  notifyStudent,
+} from "@/lib/notification-service";
+import {
+  CORRECTION_SCOPES,
+  notificationEmailForOwner,
+  type CorrectionScope,
+  type ReviewDecision,
+} from "@/lib/workflow";
 
 export const dynamic = "force-dynamic";
 
+/** Legacy payment URL retained for older admin clients. */
 export async function POST(
   request: NextRequest,
   { params }: { params: { id: string } },
@@ -20,16 +28,24 @@ export async function POST(
   if (!verifyCsrfRequest(request)) {
     return NextResponse.json({ error: "Invalid CSRF token" }, { status: 403 });
   }
-
   const body = (await request.json().catch(() => ({}))) || {};
-  if (!["approved", "rejected"].includes(body.status)) {
+  if (isHoneypotTriggered(body.website)) {
+    return NextResponse.json({ error: "Invalid request" }, { status: 400 });
+  }
+  const decision = body.decision || body.status;
+  if (!["approved", "rejected"].includes(decision)) {
     return NextResponse.json({ error: "Bad status" }, { status: 400 });
+  }
+  const scope = body.scope || body.correctionScope ||
+    (decision === "approved" ? "combined" : "proof");
+  if (!CORRECTION_SCOPES.includes(scope)) {
+    return NextResponse.json({ error: "Bad correction scope" }, { status: 400 });
   }
   const note = typeof body.note === "string" ? body.note.trim() : "";
   if (note.length > 1000) {
     return NextResponse.json({ error: "Review note is too long" }, { status: 400 });
   }
-  if (body.status === "rejected" && !note) {
+  if (decision === "rejected" && !note) {
     return NextResponse.json(
       { error: "Add a short reason so the student knows what to fix." },
       { status: 400 },
@@ -37,19 +53,54 @@ export async function POST(
   }
 
   try {
-    const payment = await updatePaymentStatus(
-      params.id,
-      body.status as "approved" | "rejected",
-      session.user.email,
+    const result = await reviewApplicationAndProof({
+      paymentId: params.id,
+      decision: decision as ReviewDecision,
+      scope: scope as CorrectionScope,
+      reviewer: session.user.email,
       note,
-    );
+    });
+    const event = result.decision === "approved"
+      ? "application.approved"
+      : result.scope === "proof"
+        ? "application.corrections_requested"
+        : "application.rejected";
+    const recipient = notificationEmailForOwner(result.application, result.passer);
+    const notification = result.changed && recipient
+      ? await notifyStudent({
+          event,
+          entityType: "application",
+          entityId: result.application.application_id,
+          passerId: result.application.passer_id,
+          to: recipient,
+          fullName: result.passer?.full_name || result.application.email,
+          applicationId: result.application.application_id,
+          paymentId: result.payment?.payment_id,
+          programCode: result.application.program_code,
+          batch: result.application.batch,
+          note,
+          dashboardUrl: membershipDashboardUrl(),
+          membershipValidUntil: result.membership?.valid_until,
+        })
+      : {
+          status: "skipped" as const,
+          provider: "https-email-relay",
+          error: result.changed
+            ? "Passer owner could not be resolved; notification skipped."
+            : "Duplicate review ignored.",
+        };
     revalidatePath("/dashboard");
     revalidatePath("/admin/monitoring");
     revalidatePath("/admin/renewals");
     revalidatePath("/directory");
-    const passer = await getPasserByEmail(payment.email);
-    if (passer) revalidatePath(`/p/${passer.qr_token}`);
-    return NextResponse.json({ payment });
+    if (result.passer) revalidatePath(`/p/${result.passer.qr_token}`);
+    return NextResponse.json({
+      application: result.application,
+      payment: result.payment,
+      membership: result.membership,
+      notificationStatus: notification.status,
+      duplicate: !result.changed,
+    });
   } catch (error) {
     return NextResponse.json(
       { error: error instanceof Error ? error.message : "Update failed" },

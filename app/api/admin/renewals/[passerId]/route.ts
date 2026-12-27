@@ -43,17 +43,44 @@ export async function POST(
     typeof body.reason === "string" && body.reason.trim()
       ? body.reason.trim().slice(0, 500)
       : "Admin renewal";
+  if (
+    body.idempotencyKey !== undefined &&
+    typeof body.idempotencyKey !== "string"
+  ) {
+    return NextResponse.json(
+      { error: "Invalid idempotency key." },
+      { status: 400 },
+    );
+  }
+  const rawIdempotencyKey =
+    typeof body.idempotencyKey === "string"
+      ? body.idempotencyKey
+      : request.headers.get("idempotency-key") || "";
+  if (
+    rawIdempotencyKey.length > 200 ||
+    /[\u0000-\u001f\u007f]/.test(rawIdempotencyKey)
+  ) {
+    return NextResponse.json(
+      { error: "Invalid idempotency key." },
+      { status: 400 },
+    );
+  }
+  const idempotencyKey = rawIdempotencyKey.trim();
 
   try {
     const result = await renewMembershipForPasser(passer, {
       adminEmail: session.user.email,
       periodMonths,
       reason,
+      idempotencyKey: idempotencyKey || undefined,
     });
     revalidatePath(`/p/${passer.qr_token}`);
     revalidatePath("/dashboard");
     revalidatePath("/admin/renewals");
-    return NextResponse.json({ membership: result.membership });
+    return NextResponse.json({
+      membership: result.membership,
+      duplicate: result.replayed,
+    });
   } catch (error) {
     return NextResponse.json(
       { error: error instanceof Error ? error.message : "Renewal failed" },

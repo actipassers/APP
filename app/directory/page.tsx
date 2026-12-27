@@ -1,8 +1,14 @@
 import Link from "next/link";
 import Brand from "@/components/Brand";
 import GoogleSetupNotice from "@/components/GoogleSetupNotice";
-import { getPrograms, listPassers } from "@/lib/google/sheets";
-import type { Passer, Program } from "@/lib/types";
+import { getPrograms, listPassers, listMemberships } from "@/lib/google/sheets";
+import {
+  findMembershipForPasser,
+  formatMembershipDate,
+  getMembershipInfo,
+} from "@/lib/membership";
+import { toPublicMembership } from "@/lib/public-profile";
+import type { Membership, Passer, Program } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -21,8 +27,13 @@ function getInitials(name: string) {
 export default async function Directory() {
   let passers: Passer[] = [];
   let programs: Program[] = [];
+  let memberships: Membership[] = [];
   try {
-    [passers, programs] = await Promise.all([listPassers(), getPrograms()]);
+    [passers, programs, memberships] = await Promise.all([
+      listPassers(),
+      getPrograms(),
+      listMemberships(),
+    ]);
   } catch {
     return <GoogleSetupNotice title="The passers directory is not connected yet" />;
   }
@@ -142,39 +153,47 @@ export default async function Directory() {
                     </div>
                   ) : (
                     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                      {members.map((member) => (
-                        <Link
-                          key={member.passer_id}
-                          href={`/p/${member.qr_token}`}
-                          aria-label={`View public profile for ${member.full_name}`}
-                          className="group flex min-w-0 items-start gap-3 rounded-xl border border-slate-200 bg-white p-4 transition hover:-translate-y-0.5 hover:border-teal-300 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
-                        >
-                          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-teal-50 text-xs font-bold text-teal-700">
-                            {getInitials(member.full_name)}
-                          </span>
-                          <span className="min-w-0 flex-1">
-                            <span className="block truncate text-sm font-semibold text-slate-900">
-                              {member.full_name}
+                      {members.map((member) => {
+                        // Keep the lookup server-side and ID-first. The public
+                        // card receives only the name, QR route, and date/status
+                        // summary—never the passer email or membership record.
+                        const membership = toPublicMembership(
+                          findMembershipForPasser(memberships, member),
+                        );
+                        const membershipInfo = getMembershipInfo(membership);
+                        const statusLabel = membershipInfo.state === "active"
+                          ? "In Good Standing"
+                          : membershipInfo.label;
+                        return (
+                          <Link
+                            key={member.passer_id}
+                            href={`/p/${member.qr_token}`}
+                            aria-label={`View public profile for ${member.full_name}`}
+                            className="group flex min-w-0 items-start gap-3 rounded-xl border border-slate-200 bg-white p-4 transition hover:-translate-y-0.5 hover:border-teal-300 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
+                          >
+                            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-teal-50 text-xs font-bold text-teal-700">
+                              {getInitials(member.full_name)}
                             </span>
-                            <span className="mt-1 block truncate text-xs text-slate-500">
-                              {member.email}
-                            </span>
-                            <span className="mt-3 flex flex-wrap items-center gap-2">
-                              <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-semibold capitalize text-slate-600">
-                                {member.status}
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate text-sm font-semibold text-slate-900">
+                                {member.full_name}
                               </span>
-                              {member.batch && (
-                                <span className="rounded-full bg-teal-50 px-2.5 py-1 text-[10px] font-medium text-teal-700">
-                                  {member.batch}
-                                </span>
-                              )}
+                              <span className="mt-2 inline-block rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-semibold text-slate-600">
+                                {statusLabel}
+                              </span>
+                              <span className="mt-2 block text-xs text-slate-500">
+                                Valid from {membership ? formatMembershipDate(membership.valid_from) : "Not set"}
+                              </span>
+                              <span className="mt-1 block text-xs text-slate-500">
+                                Valid until {membership ? formatMembershipDate(membership.valid_until) : "Not set"}
+                              </span>
                             </span>
-                          </span>
-                          <span aria-hidden="true" className="mt-0.5 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-teal-600">
-                            ↗
-                          </span>
-                        </Link>
-                      ))}
+                            <span aria-hidden="true" className="mt-0.5 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-teal-600">
+                              ↗
+                            </span>
+                          </Link>
+                        );
+                      })}
                     </div>
                   )}
                 </div>

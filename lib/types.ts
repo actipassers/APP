@@ -22,6 +22,9 @@ export interface Passer {
   imported_at: string;
 }
 
+export type CorrectionScope = "combined" | "proof" | "application" | "both";
+export type ReviewDecision = "approved" | "rejected";
+
 export interface Application {
   application_id: string;
   passer_id: string;
@@ -31,6 +34,17 @@ export interface Application {
   status: string;
   applied_at: string;
   testimonial: string;
+  /** Combined review metadata; optional for legacy Sheet rows. */
+  review_scope?: CorrectionScope;
+  review_note?: string;
+  reviewed_by?: string;
+  reviewed_at?: string;
+  /** Optional courier/tracking details for the membership application. */
+  tracking_number?: string;
+  tracking_url?: string;
+  tracking_status?: string;
+  tracking_updated_at?: string;
+  tracking_updated_by?: string;
 }
 
 export interface Payment {
@@ -43,6 +57,9 @@ export interface Payment {
   status: string;
   reviewed_by: string;
   reviewed_at: string;
+  /** Why a proof was returned and whether the application also needs changes. */
+  review_scope?: CorrectionScope;
+  review_note?: string;
 }
 
 export interface Membership {
@@ -74,6 +91,8 @@ export interface RenewalLog {
   period_months: number;
   reason: string;
   created_at: string;
+  /** Optional idempotency key used to prevent duplicate renewal side effects. */
+  idempotency_key?: string;
 }
 
 /**
@@ -91,6 +110,20 @@ export interface ActivityLog {
   old_value: string;
   new_value: string;
   note: string;
+  created_at: string;
+}
+
+export interface NotificationLog {
+  notification_id: string;
+  entity_type: "application" | "payment";
+  entity_id: string;
+  passer_id: string;
+  email: string;
+  event: string;
+  recipient: string;
+  status: "sent" | "skipped" | "failed";
+  provider: string;
+  error: string;
   created_at: string;
 }
 

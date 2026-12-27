@@ -12,14 +12,19 @@
     "lint": "next lint",
     "test:membership": "node scripts/test-membership.js",
     "test:security": "node scripts/test-security.js",
+    "test:directory": "node scripts/test-directory.js",
     "test:proof-upload": "node scripts/test-proof-upload.js",
     "test:wif": "node scripts/test-workload-identity.js",
-    "test:workflow": "node scripts/test-workflow.js"
+    "test:workflow": "node scripts/test-workflow.js",
+    "test:operations": "node scripts/test-operations.js",
+    "test:sheets-workflow": "node scripts/test-sheets-workflow.js",
+    "test:routes": "node scripts/test-routes.js"
   },
   "dependencies": {
     "@fontsource/poppins": "^6.0.0",
     "@vercel/oidc": "^6.0.8",
     "csv-parse": "^7.0.3",
+    "exceljs": "^4.4.0",
     "google-auth-library": "^9.15.1",
     "googleapis": "^144.0.0",
     "next": "^14.2.35",
@@ -39,5 +44,9 @@
     "postcss": "^8.5.35",
     "tailwindcss": "3.4.6",
     "typescript": "5.5.4"
+  },
+  "overrides": {
+    "unzipper": "0.12.5",
+    "uuid": "11.1.1"
   }
 }

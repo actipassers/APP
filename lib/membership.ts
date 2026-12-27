@@ -1,4 +1,4 @@
-import type { Membership } from "./types";
+import type { Membership, Passer } from "./types";
 
 export const DEFAULT_RENEWAL_MONTHS = 24;
 export const DEFAULT_REMINDER_DAYS = 30;
@@ -17,6 +17,34 @@ export interface MembershipInfo {
   isActive: boolean;
   needsRenewal: boolean;
   daysRemaining: number | null;
+}
+
+/**
+ * Select a member's membership without allowing a stale email to override a
+ * different non-empty passer ID. Only a single legacy blank-ID row may use the
+ * email fallback; ambiguous legacy rows are not assigned to anybody.
+ */
+export function findMembershipForPasser(
+  memberships: Membership[],
+  owner: Pick<Passer, "passer_id" | "email">,
+): Membership | null {
+  if (owner.passer_id) {
+    const exact = memberships.find((row) => row.passer_id === owner.passer_id);
+    if (exact) return exact;
+  }
+
+  const normalizedEmail = owner.email.trim().toLowerCase();
+  if (!normalizedEmail) return null;
+  const emailMatches = memberships.filter(
+    (row) => row.email.trim().toLowerCase() === normalizedEmail,
+  );
+  // If another stable ID owns a matching email, the legacy row is ambiguous
+  // too; never use it to route a different passer to that membership.
+  if (emailMatches.some((row) => row.passer_id && row.passer_id !== owner.passer_id)) {
+    return null;
+  }
+  const legacy = emailMatches.filter((row) => !row.passer_id);
+  return legacy.length === 1 ? legacy[0] : null;
 }
 
 /** Return the calendar date in the Philippines, not the server's UTC date. */

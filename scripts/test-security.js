@@ -208,8 +208,14 @@ assert.strictEqual(unlockedQrPage.membership_content, "private membership conten
 assert.strictEqual(unlockedQrPage.exam_status, "passed");
 
 const qrSummary = publicProfile.toQrMembershipSummary(privateMembership);
-assert.deepStrictEqual(qrSummary, { valid_from: "2026-01-01" });
-assert.strictEqual(Object.hasOwn(qrSummary, "valid_until"), false);
+assert.deepStrictEqual(qrSummary, {
+  valid_from: "2026-01-01",
+  valid_until: "2028-01-01",
+});
+assert.strictEqual(Object.hasOwn(qrSummary, "email"), false);
+assert.strictEqual(Object.hasOwn(qrSummary, "membership_id"), false);
+assert.strictEqual(Object.hasOwn(qrSummary, "notes"), false);
+assert.strictEqual(JSON.stringify(qrSummary).includes("private"), false);
 assert.strictEqual(publicProfile.toQrMembershipSummary(null), null);
 
 const authUtils = loadTs("lib/auth-utils.ts");
@@ -240,5 +246,89 @@ assert.deepStrictEqual(
   authUtils.getAuthErrorDetails(new Error("another-private-message")),
   { errorName: "Error" },
 );
+
+// Render the actual QR component to verify the public summary and redaction.
+const Module = require("module");
+const React = require("react");
+const { renderToStaticMarkup } = require("react-dom/server");
+const qrSource = fs.readFileSync(
+  path.join(__dirname, "..", "components", "QrProfileView.tsx"),
+  "utf8",
+);
+const qrCompiled = ts.transpileModule(qrSource, {
+  compilerOptions: {
+    module: ts.ModuleKind.CommonJS,
+    target: ts.ScriptTarget.ES2020,
+    jsx: ts.JsxEmit.ReactJSX,
+    esModuleInterop: true,
+  },
+}).outputText;
+const originalLoad = Module._load;
+Module._load = function (request, parent, isMain) {
+  if (request === "next/navigation") {
+    return { useRouter: () => ({ refresh: () => undefined }) };
+  }
+  if (request === "@/lib/client-api") {
+    return { apiFetch: async () => { throw new Error("Unexpected network request"); } };
+  }
+  if (request === "@/lib/membership") return loadTs("lib/membership.ts");
+  if (request === "./Honeypot") {
+    return { __esModule: true, default: () => null };
+  }
+  return originalLoad.call(this, request, parent, isMain);
+};
+let QrProfileView;
+try {
+  const mod = { exports: {} };
+  new Function("exports", "require", "module", qrCompiled)(
+    mod.exports,
+    require,
+    mod,
+  );
+  QrProfileView = mod.exports.default;
+} finally {
+  Module._load = originalLoad;
+}
+const qrSummaryForRender = {
+  valid_from: "2026-01-01",
+  valid_until: "2099-01-01",
+};
+const qrHtml = renderToStaticMarkup(React.createElement(QrProfileView, {
+  passer: {
+    full_name: "Juan Dela Cruz",
+    program_code: "NCB",
+    qr_token: "qr-test",
+    email: "private-qr@example.com",
+  },
+  membership: null,
+  membershipSummary: qrSummaryForRender,
+  page: null,
+}));
+assert.match(qrHtml, /Juan Dela Cruz/);
+assert.match(qrHtml, /In Good Standing/);
+assert.match(qrHtml, /2099/);
+assert.doesNotMatch(qrHtml, /private-qr@example.com/);
+
+const lockedQrHtml = renderToStaticMarkup(React.createElement(QrProfileView, {
+  passer: {
+    full_name: "Juan Dela Cruz",
+    program_code: "NCB",
+    qr_token: "qr-test",
+  },
+  membership: null,
+  membershipSummary: qrSummaryForRender,
+  page: {
+    photo_url: "",
+    profile_content: "Public profile",
+    membership_content: "protected-secret",
+    exam_status: "passed",
+  },
+  membershipProtected: true,
+  membershipUnlocked: false,
+}));
+assert.match(lockedQrHtml, /In Good Standing/);
+assert.match(lockedQrHtml, /2099/);
+assert.doesNotMatch(lockedQrHtml, /protected-secret/);
+assert.doesNotMatch(lockedQrHtml, /passed/);
 
 console.log("security tests: all passed");

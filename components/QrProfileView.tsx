@@ -20,7 +20,7 @@ type Props = {
   passer: QrProfilePasser;
   programColor?: string;
   membership: PublicMembership | null;
-  /** Only valid_from is sent, including while full membership details are locked. */
+  /** Public validity dates only; email and internal membership fields are omitted. */
   membershipSummary: QrMembershipSummary | null;
   page: QrProfilePage | null;
   membershipProtected?: boolean;
@@ -59,10 +59,16 @@ export default function QrProfileView({
   const [passwordBusy, setPasswordBusy] = useState(false);
   const router = useRouter();
   const color = programColor || "#0E7490";
-  const membershipInfo = getMembershipInfo(membership);
+  // The summary keeps validity/status visible on the QR destination even when
+  // additional page membership content is password protected.
+  const publicMembership = membership || membershipSummary;
+  const membershipInfo = getMembershipInfo(publicMembership);
+  const statusLabel = membershipInfo.state === "active"
+    ? "In Good Standing"
+    : membershipInfo.label;
   const membershipLocked = membershipProtected && !membershipUnlocked;
-  const since = membershipSummary?.valid_from || membership?.valid_from || "";
-  const validUntil = membership?.valid_until || "";
+  const since = publicMembership?.valid_from || "";
+  const validUntil = publicMembership?.valid_until || "";
 
   async function unlock(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -151,7 +157,15 @@ export default function QrProfileView({
         </header>
 
         <div className="p-6">
-          <dl className="grid grid-cols-2 gap-4 rounded-xl bg-slate-50 p-4 text-left">
+          <dl className="grid grid-cols-1 gap-4 rounded-xl bg-slate-50 p-4 text-left sm:grid-cols-3">
+            <div>
+              <dt className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
+                Membership status
+              </dt>
+              <dd className="mt-1 text-sm font-medium text-slate-800">
+                {statusLabel}
+              </dd>
+            </div>
             <div>
               <dt className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
                 Since
@@ -165,11 +179,7 @@ export default function QrProfileView({
                 Valid until
               </dt>
               <dd className="mt-1 text-sm font-medium text-slate-800">
-                {validUntil
-                  ? formatMembershipDate(validUntil)
-                  : membershipLocked
-                    ? "Protected"
-                    : "Not set"}
+                {validUntil ? formatMembershipDate(validUntil) : "Not set"}
               </dd>
             </div>
           </dl>
@@ -231,7 +241,7 @@ export default function QrProfileView({
             >
               {membershipLocked ? (
                 passwordGate
-              ) : !membership && !page ? (
+              ) : !publicMembership && !page ? (
                 <p className="rounded-lg bg-slate-50 p-4 text-sm text-slate-600">
                   No membership information available.
                 </p>
@@ -246,7 +256,7 @@ export default function QrProfileView({
                     <div className="flex justify-between gap-4 py-3">
                       <dt className="font-semibold text-slate-500">MEMBERSHIP STATUS</dt>
                       <dd className="text-right font-medium text-slate-800">
-                        {membershipInfo.label}
+                        {statusLabel}
                       </dd>
                     </div>
                     <div className="flex justify-between gap-4 py-3">

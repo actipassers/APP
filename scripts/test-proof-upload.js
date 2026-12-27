@@ -23,6 +23,17 @@ function loadTs(relativePath, stubs = {}) {
 }
 
 const proof = loadTs("lib/proof-upload.ts");
+assert.strictEqual(proof.detectProofMimeType(Buffer.from([0xff, 0xd8, 0xff, 0x00])), "image/jpeg");
+assert.strictEqual(
+  proof.detectProofMimeType(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])),
+  "image/png",
+);
+assert.strictEqual(
+  proof.detectProofMimeType(Buffer.concat([Buffer.from("RIFF"), Buffer.alloc(4), Buffer.from("WEBP")])),
+  "image/webp",
+);
+assert.strictEqual(proof.detectProofMimeType(Buffer.from("%PDF-1.7\n")), "application/pdf");
+assert.strictEqual(proof.detectProofMimeType(Buffer.from("<html>not a proof</html>")), null);
 assert.strictEqual(proof.getLastName("Juan Dela Cruz"), "Dela Cruz");
 assert.strictEqual(proof.getLastName("Maria Clara Santos"), "Santos");
 assert.strictEqual(proof.getLastName("Juan de la Cruz Jr"), "de la Cruz");

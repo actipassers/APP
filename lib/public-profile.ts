@@ -10,7 +10,7 @@ import type {
  * profile UI needs; do not pass the database entities to a client component.
  */
 export type PublicMembership = Pick<Membership, "valid_from" | "valid_until">;
-export type QrMembershipSummary = Pick<Membership, "valid_from">;
+export type QrMembershipSummary = Pick<Membership, "valid_from" | "valid_until">;
 
 export type QrProfilePasser = Pick<
   Passer,
@@ -79,12 +79,18 @@ export function toPublicMembership(
   };
 }
 
-/** The QR header exposes only the membership start date, even when locked. */
+/**
+ * The QR header exposes only the public validity summary. Email, membership
+ * IDs, renewal history, notes, and protected page content are never included.
+ */
 export function toQrMembershipSummary(
   membership: Membership | null,
 ): QrMembershipSummary | null {
-  if (!membership?.valid_from) return null;
-  return { valid_from: membership.valid_from };
+  if (!membership) return null;
+  return {
+    valid_from: membership.valid_from || "",
+    valid_until: membership.valid_until || "",
+  };
 }
 
 /** Only the fields needed by the QR public profile are serialized. */

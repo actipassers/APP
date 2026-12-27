@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/session";
-import { getPaymentById } from "@/lib/google/sheets";
+import {
+  getApplicationById,
+  getPasserById,
+  getPaymentById,
+} from "@/lib/google/sheets";
 import { downloadDriveFile } from "@/lib/google/drive";
 import {
   canAccessPaymentDocument,
@@ -22,7 +26,31 @@ export async function GET(
   if (!payment) {
     return NextResponse.json({ error: "Document not found" }, { status: 404 });
   }
-  if (!canAccessPaymentDocument(payment, session.user.email, session.user.role)) {
+  let allowed = canAccessPaymentDocument(
+    payment,
+    session.user.email,
+    session.user.role,
+  );
+  if (session.user.role === "passer") {
+    // Payment rows predate passer_id, so authorize through their application.
+    // This prevents a shared/duplicate email from granting another passer's proof.
+    const application = await getApplicationById(payment.application_id);
+    if (!application) {
+      allowed = false;
+    } else if (application.passer_id) {
+      const owner = await getPasserById(application.passer_id);
+      allowed = Boolean(
+        owner &&
+          owner.email.trim().toLowerCase() ===
+            session.user.email.trim().toLowerCase(),
+      );
+    } else {
+      allowed =
+        application.email.trim().toLowerCase() ===
+        session.user.email.trim().toLowerCase();
+    }
+  }
+  if (!allowed) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
   if (!payment.drive_file_id) {

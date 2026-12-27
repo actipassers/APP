@@ -4,11 +4,15 @@ import {
   listPayments,
   listPassers,
   getPrograms,
+  listNotificationLogs,
 } from "@/lib/google/sheets";
-import MonitoringBoard, {
-  type MonitorRowData,
-} from "@/components/MonitoringBoard";
+import MonitoringBoard from "@/components/MonitoringBoard";
 import PasserNameCorrection from "@/components/PasserNameCorrection";
+import NotificationHistory from "@/components/NotificationHistory";
+import {
+  buildMonitorRows,
+  type MonitorRowData,
+} from "@/lib/monitoring";
 
 export const dynamic = "force-dynamic";
 
@@ -19,26 +23,16 @@ export default async function Monitoring() {
     listPassers(),
     getPrograms(),
   ]);
-  const logs = await listActivityLogs(200).catch(() => []);
+  const [logs, notifications] = await Promise.all([
+    listActivityLogs(200).catch(() => []),
+    listNotificationLogs(30).catch(() => []),
+  ]);
 
-  const rows: MonitorRowData[] = [...applications]
-    .sort((a, b) => b.applied_at.localeCompare(a.applied_at))
-    .map((application) => {
-      const ownPayments = payments.filter(
-        (payment) => payment.application_id === application.application_id,
-      );
-      const payment = ownPayments[ownPayments.length - 1];
-      const passer = passers.find(
-        (item) => item.passer_id === application.passer_id,
-      );
-      return {
-        ...application,
-        pay: payment,
-        payments: ownPayments,
-        full_name: passer?.full_name || application.email,
-        qr_token: passer?.qr_token || "",
-      };
-    });
+  const rows: MonitorRowData[] = buildMonitorRows(
+    applications,
+    payments,
+    passers,
+  );
 
   return (
     <div className="mx-auto max-w-7xl space-y-6">
@@ -60,6 +54,7 @@ export default async function Monitoring() {
         passers={passers}
         programs={programs}
       />
+      <NotificationHistory notifications={notifications} />
       <PasserNameCorrection passers={passers} />
     </div>
   );

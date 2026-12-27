@@ -11,6 +11,7 @@ import {
 import { uploadToDrive } from "@/lib/google/drive";
 import {
   buildProofFileName,
+  detectProofMimeType,
   getProofExtension,
   normalizeFolderComponent,
 } from "@/lib/proof-upload";
@@ -18,6 +19,11 @@ import {
   isHoneypotTriggered,
   verifyCsrfRequest,
 } from "@/lib/http-security";
+import {
+  membershipDashboardUrl,
+  notifyStudent,
+} from "@/lib/notification-service";
+import { canUploadProof, ownsApplication } from "@/lib/workflow";
 
 export const dynamic = "force-dynamic";
 
@@ -40,8 +46,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Not a passer" }, { status: 403 });
   }
 
-  const applications = (await listApplications()).filter(
-    (application) => application.email === passer.email,
+  const applications = (await listApplications()).filter((application) =>
+    ownsApplication(application, passer),
   );
   const application = applications.sort((a, b) =>
     b.applied_at.localeCompare(a.applied_at),
@@ -53,12 +59,13 @@ export async function POST(request: NextRequest) {
   const latestPayment = [...payments]
     .reverse()
     .find((payment) => payment.application_id === application.application_id);
-  if (latestPayment && !["rejected"].includes(latestPayment.status)) {
+  if (!canUploadProof(application, payments)) {
     return NextResponse.json(
-      { error: "A proof is already pending or approved" },
+      { error: "This application cannot accept another proof right now." },
       { status: 400 },
     );
   }
+  const isResubmission = latestPayment?.status.toLowerCase() === "rejected";
 
   const form = await request.formData();
   if (isHoneypotTriggered(form.get("website"))) {
@@ -72,8 +79,17 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "File must be between 1 byte and 10 MB" }, { status: 400 });
   }
   const allowedTypes = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
-  if (!allowedTypes.includes(file.type)) {
+  const declaredMime = file.type.split(";", 1)[0].trim().toLowerCase();
+  if (!allowedTypes.includes(declaredMime)) {
     return NextResponse.json({ error: "Upload a JPG, PNG, WebP, or PDF" }, { status: 400 });
+  }
+  const buffer = Buffer.from(await file.arrayBuffer());
+  const detectedMime = detectProofMimeType(buffer);
+  if (!detectedMime || detectedMime !== declaredMime) {
+    return NextResponse.json(
+      { error: "The file content does not match its image or PDF format." },
+      { status: 400 },
+    );
   }
 
   // Prefer the passer's current batch, with the application batch as a
@@ -109,7 +125,7 @@ export async function POST(request: NextRequest) {
       fullName: passer.full_name,
       programCode: driveProgramCode,
       batch: driveBatch,
-      extension: getProofExtension(file.name, file.type),
+      extension: getProofExtension("", detectedMime),
     });
   } catch (error) {
     return NextResponse.json(
@@ -118,9 +134,8 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const buffer = Buffer.from(await file.arrayBuffer());
   const admins = await listAdminEmails();
-  const { id, url } = await uploadToDrive(buffer, proofFileName, file.type, {
+  const { id, url } = await uploadToDrive(buffer, proofFileName, detectedMime, {
     programCode: driveProgramCode,
     batch: driveBatch,
     viewerEmails: [passer.email, ...admins],
@@ -132,9 +147,26 @@ export async function POST(request: NextRequest) {
     batch: driveBatch,
     drive_file_id: id,
     file_url: url,
+    resubmission: isResubmission,
+  });
+  const notification = await notifyStudent({
+    event: isResubmission ? "payment.resubmitted" : "payment.submitted",
+    entityType: "payment",
+    entityId: payment.payment_id,
+    passerId: passer.passer_id,
+    to: passer.email,
+    fullName: passer.full_name,
+    applicationId: application.application_id,
+    paymentId: payment.payment_id,
+    programCode: programCode,
+    batch: driveBatch,
+    dashboardUrl: membershipDashboardUrl(),
   });
 
   revalidatePath("/dashboard");
   revalidatePath("/admin/monitoring");
-  return NextResponse.json({ payment }, { status: 201 });
+  return NextResponse.json(
+    { payment, notificationStatus: notification.status },
+    { status: 201 },
+  );
 }

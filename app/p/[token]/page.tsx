@@ -62,9 +62,9 @@ export default async function PublicProfile({
         ? getPageAccess(publishedPage.page_id, pagePasswordHash)
         : false;
 
-    // Read the record server-side for the public Since summary. While locked,
-    // only that summary is serialized; full membership details stay private.
-    membership = await getMembershipByPasserId(passer.passer_id);
+    // Read the record server-side for the public validity summary. While
+    // locked, only that summary is serialized; full membership details stay private.
+    membership = await getMembershipByPasserId(passer.passer_id, passer.email);
   } catch {
     return <GoogleSetupNotice title="This profile is temporarily unavailable" />;
   }

@@ -1,15 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import type {
-  ActivityLog,
-  Application,
-  Passer,
-  Payment,
-  Program,
-} from "@/lib/types";
+import type { ActivityLog, Passer, Program } from "@/lib/types";
 import { apiFetch } from "@/lib/client-api";
 import {
   formatActivityAction,
@@ -18,16 +12,18 @@ import {
 import {
   getApplicationWorkflowState,
   type ApplicationWorkflowState,
+  type CorrectionScope,
 } from "@/lib/workflow";
+import {
+  filterMonitorRows,
+  monitoringBatchOptions,
+  monitoringProgramOptions,
+  type MonitorRowData,
+} from "@/lib/monitoring";
 import Honeypot from "./Honeypot";
 import StatusBadge from "./StatusBadge";
 
-export type MonitorRowData = Application & {
-  pay?: Payment;
-  payments: Payment[];
-  full_name: string;
-  qr_token: string;
-};
+export type { MonitorRowData } from "@/lib/monitoring";
 
 const workflowLabels: Record<ApplicationWorkflowState, string> = {
   not_started: "Not started",
@@ -69,29 +65,34 @@ export default function MonitoringBoard({
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [programFilter, setProgramFilter] = useState("all");
+  const [batchFilter, setBatchFilter] = useState("all");
   const router = useRouter();
 
-  const programOptions = useMemo(() => {
-    const codes = new Set(programs.map((program) => program.code));
-    rows.forEach((row) => codes.add(row.program_code));
-    return Array.from(codes).sort();
-  }, [programs, rows]);
+  const programOptions = useMemo(
+    () => monitoringProgramOptions(rows, programs),
+    [programs, rows],
+  );
+  const batchOptions = useMemo(() => monitoringBatchOptions(rows), [rows]);
 
-  const filteredRows = useMemo(() => {
-    const normalizedQuery = query.trim().toLowerCase();
-    return rows.filter((row) => {
-      const state = getApplicationWorkflowState(row, row.payments);
-      const matchesQuery =
-        !normalizedQuery ||
-        [row.full_name, row.email, row.program_code, row.batch].some((value) =>
-          value.toLowerCase().includes(normalizedQuery),
-        );
-      const matchesStatus = statusFilter === "all" || state === statusFilter;
-      const matchesProgram =
-        programFilter === "all" || row.program_code === programFilter;
-      return matchesQuery && matchesStatus && matchesProgram;
-    });
-  }, [programFilter, query, rows, statusFilter]);
+  const filteredRows = useMemo(
+    () => filterMonitorRows(rows, {
+      query,
+      status: statusFilter,
+      program: programFilter,
+      batch: batchFilter,
+    }),
+    [batchFilter, programFilter, query, rows, statusFilter],
+  );
+
+  const exportUrl = useMemo(() => {
+    const params = new URLSearchParams();
+    if (query.trim()) params.set("query", query.trim());
+    if (statusFilter !== "all") params.set("status", statusFilter);
+    if (programFilter !== "all") params.set("program", programFilter);
+    if (batchFilter !== "all") params.set("batch", batchFilter);
+    const queryString = params.toString();
+    return `/api/admin/monitoring/export${queryString ? `?${queryString}` : ""}`;
+  }, [batchFilter, programFilter, query, statusFilter]);
 
   const counts = useMemo(() => {
     const states = rows.map((row) => getApplicationWorkflowState(row, row.payments));
@@ -119,7 +120,7 @@ export default function MonitoringBoard({
       </div>
 
       <section className="rounded-2xl border bg-white p-4 shadow-sm sm:p-5" aria-label="Filter applications">
-        <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_220px_180px]">
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_180px_150px_150px]">
           <label className="block">
             <span className="mb-1 block text-xs font-semibold text-slate-600">Search</span>
             <input
@@ -157,10 +158,32 @@ export default function MonitoringBoard({
               ))}
             </select>
           </label>
+          <label className="block">
+            <span className="mb-1 block text-xs font-semibold text-slate-600">Batch</span>
+            <select
+              value={batchFilter}
+              onChange={(event) => setBatchFilter(event.target.value)}
+              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
+            >
+              <option value="all">All batches</option>
+              {batchOptions.map((batch) => (
+                <option key={batch} value={batch}>{batch}</option>
+              ))}
+            </select>
+          </label>
         </div>
-        <p className="mt-3 text-xs text-slate-500">
-          Showing {filteredRows.length} of {rows.length} applications
-        </p>
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+          <p className="text-xs text-slate-500">
+            Showing {filteredRows.length} of {rows.length} applications
+          </p>
+          <a
+            href={exportUrl}
+            download
+            className="inline-flex rounded-xl border border-teal-200 bg-teal-50 px-4 py-2 text-sm font-medium text-teal-800 hover:bg-teal-100"
+          >
+            Download filtered Excel (.xlsx)
+          </a>
+        </div>
       </section>
 
       {filteredRows.length === 0 ? (
@@ -173,6 +196,7 @@ export default function MonitoringBoard({
               setQuery("");
               setStatusFilter("all");
               setProgramFilter("all");
+              setBatchFilter("all");
             }}
             className="mt-4 rounded-xl border px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
           >
@@ -250,14 +274,24 @@ function MonitorCard({
   onChanged: () => void;
 }) {
   const [note, setNote] = useState("");
-  const [busy, setBusy] = useState<"approved" | "rejected" | "name" | null>(null);
+  const [correctionScope, setCorrectionScope] = useState<CorrectionScope>("proof");
+  const [reviewWebsite, setReviewWebsite] = useState("");
+  const [busy, setBusy] = useState<"approved" | "rejected" | "name" | "tracking" | null>(null);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [correcting, setCorrecting] = useState(false);
   const [fullName, setFullName] = useState(row.full_name);
   const [reason, setReason] = useState("");
+  const [trackingNumber, setTrackingNumber] = useState(row.tracking_number || "");
+  const [trackingUrl, setTrackingUrl] = useState(row.tracking_url || "");
+  const [trackingStatus, setTrackingStatus] = useState(row.tracking_status || "");
   const state = getApplicationWorkflowState(row, row.payments);
   const payment = row.pay;
+  useEffect(() => {
+    setTrackingNumber(row.tracking_number || "");
+    setTrackingUrl(row.tracking_url || "");
+    setTrackingStatus(row.tracking_status || "");
+  }, [row.tracking_number, row.tracking_status, row.tracking_url]);
   const rowLogs = logs
     .filter(
       (log) =>
@@ -269,31 +303,98 @@ function MonitorCard({
   const latestRejection = logs.find(
     (log) =>
       log.action === "payment.rejected" &&
-      (!payment || log.entity_id === payment.payment_id),
+      Boolean(payment) &&
+      log.entity_id === payment?.payment_id,
   );
+  const feedback = row.review_note || payment?.review_note || latestRejection?.note || "";
+  const feedbackScope = row.review_scope || payment?.review_scope || "proof";
 
-  async function review(status: "approved" | "rejected") {
+  async function review(decision: "approved" | "rejected") {
     if (!payment) return;
-    if (status === "rejected" && !note.trim()) {
+    if (decision === "rejected" && !note.trim()) {
       setError("Add a short reason so the student knows what to fix.");
       return;
     }
-    setBusy(status);
+    setBusy(decision);
     setError("");
     setMessage("");
     try {
-      const response = await apiFetch(`/api/payments/${encodeURIComponent(payment.payment_id)}`, {
+      const response = await apiFetch(`/api/applications/${encodeURIComponent(row.application_id)}/review`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status, note }),
+        body: JSON.stringify({
+          decision,
+          scope: decision === "approved" ? "combined" : correctionScope,
+          note,
+          paymentId: payment.payment_id,
+          website: reviewWebsite,
+        }),
       });
-      const data = (await response.json().catch(() => ({}))) as { error?: string };
+      const data = (await response.json().catch(() => ({}))) as {
+        error?: string;
+        notificationStatus?: string;
+        duplicate?: boolean;
+      };
       if (!response.ok) throw new Error(data.error || "Could not update review.");
-      setMessage(status === "approved" ? "Payment approved and membership renewed." : "Proof rejected with feedback.");
+      const emailNote = data.duplicate ? "" : data.notificationStatus === "sent"
+        ? " Student email sent."
+        : data.notificationStatus === "failed"
+          ? " Review saved, but the student email could not be sent."
+          : " Review saved; email is not configured.";
+      setMessage(
+        data.duplicate
+          ? "Review already saved; no duplicate email was sent."
+          : decision === "approved"
+          ? `Application and proof approved; membership updated.${emailNote}`
+          : correctionScope === "proof"
+            ? `Proof returned for correction; the application remains active.${emailNote}`
+            : `Application correction requested with feedback.${emailNote}`,
+      );
       setNote("");
+      setReviewWebsite("");
       onChanged();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not update review.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function updateTracking(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy("tracking");
+    setError("");
+    setMessage("");
+    const formData = new FormData(event.currentTarget);
+    try {
+      const response = await apiFetch(`/api/applications/${encodeURIComponent(row.application_id)}/tracking`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          trackingNumber,
+          trackingUrl,
+          trackingStatus,
+          website: String(formData.get("website") || ""),
+        }),
+      });
+      const data = (await response.json().catch(() => ({}))) as {
+        error?: string;
+        notificationStatus?: string;
+        duplicate?: boolean;
+      };
+      if (!response.ok) throw new Error(data.error || "Could not save tracking details.");
+      setMessage(
+        data.duplicate
+          ? "Tracking details already saved; no duplicate email was sent."
+          : data.notificationStatus === "sent"
+            ? "Tracking details saved and student email sent."
+            : data.notificationStatus === "failed"
+              ? "Tracking details saved, but the student email could not be sent."
+              : "Tracking details saved; email is not configured.",
+      );
+      onChanged();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not save tracking details.");
     } finally {
       setBusy(null);
     }
@@ -370,19 +471,36 @@ function MonitorCard({
         )}
       </div>
 
-      {latestRejection && state === "needs_resubmission" && (
+      {(latestRejection || row.review_note || payment?.review_note) && state === "needs_resubmission" && (
         <div className="mt-4 rounded-xl border border-red-100 bg-red-50 p-3 text-sm text-red-800">
-          <p className="font-semibold">Student feedback</p>
-          <p className="mt-1 leading-6">{latestRejection.note || "Please upload a new proof of payment."}</p>
+          <p className="font-semibold">
+            {feedbackScope === "proof"
+              ? "Proof correction needed — application remains active"
+              : "Application correction needed"}
+          </p>
+          <p className="mt-1 leading-6">{feedback || "Please review the admin feedback and resubmit."}</p>
         </div>
       )}
 
-      {payment?.status === "pending" ? (
+      {payment?.status === "pending" && row.status.toLowerCase() !== "rejected" ? (
         <div className="mt-5 rounded-xl border border-amber-200 bg-amber-50/60 p-4">
-          <h3 className="text-sm font-bold text-amber-900">Review proof of payment</h3>
+          <Honeypot value={reviewWebsite} onChange={(event) => setReviewWebsite(event.target.value)} />
+          <h3 className="text-sm font-bold text-amber-900">Review application &amp; proof together</h3>
           <p className="mt-1 text-xs leading-5 text-amber-800">
-            Approve to activate/renew membership, or reject with a clear reason for resubmission.
+            One approval activates both. For corrections, choose whether only the proof or the application also needs changes.
           </p>
+          <label className="mt-3 block text-xs font-semibold text-amber-900">
+            If requesting corrections
+            <select
+              value={correctionScope}
+              onChange={(event) => setCorrectionScope(event.target.value as CorrectionScope)}
+              className="mt-1 w-full rounded-lg border border-amber-200 bg-white px-3 py-2 text-sm font-normal text-slate-700 outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
+            >
+              <option value="proof">Proof only — keep application active</option>
+              <option value="application">Application only — proof stays under review</option>
+              <option value="both">Application + proof — replace both</option>
+            </select>
+          </label>
           <label className="mt-3 block text-xs font-semibold text-amber-900">
             Review note
             <textarea
@@ -401,7 +519,7 @@ function MonitorCard({
               onClick={() => review("approved")}
               className="btn-primary rounded-xl px-4 py-2.5 text-sm font-medium disabled:opacity-50"
             >
-              {busy === "approved" ? "Approving..." : "Approve & renew"}
+              {busy === "approved" ? "Approving..." : "Approve application & proof"}
             </button>
             <button
               type="button"
@@ -409,7 +527,7 @@ function MonitorCard({
               onClick={() => review("rejected")}
               className="rounded-xl border border-red-200 bg-white px-4 py-2.5 text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-50"
             >
-              {busy === "rejected" ? "Rejecting..." : "Reject with feedback"}
+              {busy === "rejected" ? "Sending..." : "Request corrections"}
             </button>
           </div>
         </div>
@@ -419,12 +537,66 @@ function MonitorCard({
         </p>
       ) : state === "needs_resubmission" ? (
         <p className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">
-          The student can edit the application and upload a replacement proof.
+          {feedbackScope === "application"
+            ? "The student can correct the application while the current proof remains under review."
+            : "The student can edit the application and upload a replacement proof."}
         </p>
       ) : null}
 
       {message && <p className="mt-4 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">{message}</p>}
       {error && <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+
+      <details className="mt-5 rounded-xl border p-4">
+        <summary className="cursor-pointer text-sm font-semibold text-slate-700">
+          Tracking / courier details
+        </summary>
+        <p className="mt-2 text-xs leading-5 text-slate-500">
+          Optional manual tracking details for the membership application. Saving also sends a tracking email when the relay is configured; no courier API is called automatically.
+        </p>
+        <form onSubmit={updateTracking} className="mt-3 space-y-3">
+          <Honeypot />
+          <div className="grid gap-3 sm:grid-cols-3">
+            <label className="block text-xs font-semibold text-slate-600">
+              Tracking number
+              <input
+                value={trackingNumber}
+                onChange={(event) => setTrackingNumber(event.target.value)}
+                maxLength={100}
+                placeholder="e.g. JT123456789"
+                className="mt-1 w-full rounded-lg border px-3 py-2 text-sm font-normal outline-none focus:border-teal-500"
+              />
+            </label>
+            <label className="block text-xs font-semibold text-slate-600">
+              Tracking status
+              <input
+                value={trackingStatus}
+                onChange={(event) => setTrackingStatus(event.target.value)}
+                maxLength={50}
+                placeholder="e.g. Out for delivery"
+                className="mt-1 w-full rounded-lg border px-3 py-2 text-sm font-normal outline-none focus:border-teal-500"
+              />
+            </label>
+            <label className="block text-xs font-semibold text-slate-600">
+              Tracking URL
+              <input
+                type="url"
+                value={trackingUrl}
+                onChange={(event) => setTrackingUrl(event.target.value)}
+                maxLength={2000}
+                placeholder="https://courier.example/track/..."
+                className="mt-1 w-full rounded-lg border px-3 py-2 text-sm font-normal outline-none focus:border-teal-500"
+              />
+            </label>
+          </div>
+          <button
+            type="submit"
+            disabled={busy !== null}
+            className="rounded-xl border border-teal-200 bg-teal-50 px-4 py-2 text-sm font-medium text-teal-800 hover:bg-teal-100 disabled:opacity-50"
+          >
+            {busy === "tracking" ? "Saving..." : "Save & email tracking update"}
+          </button>
+        </form>
+      </details>
 
       <div className="mt-5 border-t pt-4">
         {correcting ? (

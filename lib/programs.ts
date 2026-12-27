@@ -8,8 +8,8 @@ const CAIP = "Cost Accounting Institute of the Philippines, Inc. (CAIP)";
 const ACIAS =
   "Association of Certified Internal Audit Specialists, Inc. (ACIAS)";
 
-// Seed data. These are also written into the `programs` tab of the master
-// sheet on first use, where bank details + fee become editable.
+// Seed data. Reads use these as in-memory defaults; an admin's first edit
+// persists the row in the `programs` tab of the master sheet.
 export const PROGRAMS: Program[] = [
   {
     code: "NCB",

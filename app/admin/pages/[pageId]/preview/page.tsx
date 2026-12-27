@@ -55,7 +55,7 @@ export default async function PreviewStudentPage({
   const membershipLocked = membershipProtected && !membershipUnlocked;
   const membership = membershipLocked
     ? null
-    : await getMembershipByPasserId(passer.passer_id);
+    : await getMembershipByPasserId(passer.passer_id, passer.email);
   const program = programs.find((item) => item.code === passer.program_code);
 
   return (

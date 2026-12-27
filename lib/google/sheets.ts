@@ -10,15 +10,20 @@ import {
   Membership,
   RenewalLog,
   ActivityLog,
+  NotificationLog,
   StudentPage,
   PageLog,
   StudentPageStatus,
   ExamStatus,
+  CorrectionScope,
+  ReviewDecision,
 } from "../types";
 import {
   calculateRenewal,
   DEFAULT_RENEWAL_MONTHS,
+  findMembershipForPasser,
 } from "../membership";
+import { getReviewTransition } from "../workflow";
 import { hashPassword, verifyPassword } from "../password";
 import { createWorkloadIdentityAuth } from "./workload-identity";
 
@@ -37,6 +42,7 @@ const TABS = {
   pages: "pages",
   page_logs: "page_logs",
   page_secrets: "page_secrets",
+  notifications: "notifications",
 } as const;
 
 const HEADERS: Record<string, string[]> = {
@@ -70,6 +76,16 @@ const HEADERS: Record<string, string[]> = {
     "applied_at",
     "testimonial",
     "batch",
+    // Append review metadata so existing Sheet columns and rows stay in place.
+    "review_scope",
+    "review_note",
+    "reviewed_by",
+    "reviewed_at",
+    "tracking_number",
+    "tracking_url",
+    "tracking_status",
+    "tracking_updated_at",
+    "tracking_updated_by",
   ],
   payments: [
     "payment_id",
@@ -81,6 +97,8 @@ const HEADERS: Record<string, string[]> = {
     "reviewed_by",
     "reviewed_at",
     "batch",
+    "review_scope",
+    "review_note",
   ],
   admins: ["email", "role"],
   memberships: [
@@ -110,6 +128,7 @@ const HEADERS: Record<string, string[]> = {
     "period_months",
     "reason",
     "created_at",
+    "idempotency_key",
   ],
   activity_logs: [
     "log_id",
@@ -149,14 +168,19 @@ const HEADERS: Record<string, string[]> = {
     "created_at",
   ],
   page_secrets: ["page_id", "password_hash", "updated_at"],
-};
-
-// These are the headers used before batch was introduced. The migration only
-// appends the new header cells; it never rewrites or removes existing data.
-const LEGACY_HEADERS: Record<string, string[]> = {
-  passers: HEADERS.passers.slice(0, -1),
-  applications: HEADERS.applications.slice(0, -1),
-  payments: HEADERS.payments.slice(0, -1),
+  notifications: [
+    "notification_id",
+    "entity_type",
+    "entity_id",
+    "passer_id",
+    "email",
+    "event",
+    "recipient",
+    "status",
+    "provider",
+    "error",
+    "created_at",
+  ],
 };
 
 type Row = Record<string, string>;
@@ -200,12 +224,24 @@ async function ensureTab(tab: string) {
     .map((sheet) => sheet.properties?.title)
     .filter((title): title is string => Boolean(title));
   if (!titles.includes(tab)) {
-    await sheets.spreadsheets.batchUpdate({
-      spreadsheetId: SHEET_ID,
-      requestBody: {
-        requests: [{ addSheet: { properties: { title: tab } } }],
-      },
-    });
+    try {
+      await sheets.spreadsheets.batchUpdate({
+        spreadsheetId: SHEET_ID,
+        requestBody: {
+          requests: [{ addSheet: { properties: { title: tab } } }],
+        },
+      });
+    } catch (error) {
+      // Another request may have created the tab between the read and write.
+      const retry = await sheets.spreadsheets.get({
+        spreadsheetId: SHEET_ID,
+        fields: "sheets.properties.title",
+      });
+      const retryTitles = (retry.data.sheets || [])
+        .map((sheet) => sheet.properties?.title)
+        .filter((title): title is string => Boolean(title));
+      if (!retryTitles.includes(tab)) throw error;
+    }
   }
   knownTabs.add(tab);
 }
@@ -229,17 +265,17 @@ async function ensureHeaders(tab: string) {
     headers.every((header, i) => existing[i] === header);
   if (matches) return;
 
-  const legacy = LEGACY_HEADERS[tab];
-  const isLegacyHeader =
-    legacy &&
-    existing.length === legacy.length &&
-    legacy.every((header, i) => existing[i] === header) &&
-    headers.slice(0, legacy.length).every((header, i) => header === legacy[i]);
-  if (isLegacyHeader && legacy) {
-    const addedHeaders = headers.slice(legacy.length);
+  // A known prefix may be an older schema (before batch, review metadata, or
+  // both). Append only the missing header cells; never shift existing columns.
+  const isKnownPrefix =
+    existing.length > 0 &&
+    existing.length < headers.length &&
+    existing.every((header, i) => header === headers[i]);
+  if (isKnownPrefix) {
+    const addedHeaders = headers.slice(existing.length);
     await sheets.spreadsheets.values.update({
       spreadsheetId: SHEET_ID,
-      range: `${tab}!${colLetter(legacy.length)}1:${colLetter(headers.length - 1)}1`,
+      range: `${tab}!${colLetter(existing.length)}1:${colLetter(headers.length - 1)}1`,
       valueInputOption: "RAW",
       requestBody: { values: [addedHeaders] },
     });
@@ -301,6 +337,24 @@ async function updateRow(tab: string, row: number, values: string[]) {
   });
 }
 
+/** Update related rows in one Sheets request to avoid split application/proof writes. */
+async function updateRows(
+  updates: { tab: string; row: number; values: string[] }[],
+) {
+  if (updates.length === 0) return;
+  await client().spreadsheets.values.batchUpdate({
+    spreadsheetId: SHEET_ID,
+    requestBody: {
+      valueInputOption: "RAW",
+      data: updates.map(({ tab, row, values }) => ({
+        range: `${tab}!A${row}:${colLetter(values.length - 1)}${row}`,
+        majorDimension: "ROWS",
+        values: [values],
+      })),
+    },
+  });
+}
+
 async function setCell(tab: string, row: number, col: number, value: string) {
   await client().spreadsheets.values.update({
     spreadsheetId: SHEET_ID,
@@ -359,9 +413,18 @@ function toApplication(row: Row): Application {
     email: text(row.email).toLowerCase(),
     program_code: text(row.program_code).toUpperCase(),
     batch: text(row.batch).trim(),
-    status: text(row.status) || "pending",
+    status: text(row.status).trim().toLowerCase() || "pending",
     applied_at: text(row.applied_at),
     testimonial: text(row.testimonial),
+    review_scope: normalizeReviewScope(row.review_scope),
+    review_note: text(row.review_note),
+    reviewed_by: text(row.reviewed_by).toLowerCase(),
+    reviewed_at: text(row.reviewed_at),
+    tracking_number: text(row.tracking_number).trim(),
+    tracking_url: text(row.tracking_url).trim(),
+    tracking_status: text(row.tracking_status).trim(),
+    tracking_updated_at: text(row.tracking_updated_at),
+    tracking_updated_by: text(row.tracking_updated_by).toLowerCase(),
   };
 }
 
@@ -373,10 +436,19 @@ function toPayment(row: Row): Payment {
     batch: text(row.batch).trim(),
     drive_file_id: text(row.drive_file_id),
     file_url: text(row.file_url),
-    status: text(row.status) || "pending",
-    reviewed_by: text(row.reviewed_by),
+    status: text(row.status).trim().toLowerCase() || "pending",
+    reviewed_by: text(row.reviewed_by).toLowerCase(),
     reviewed_at: text(row.reviewed_at),
+    review_scope: normalizeReviewScope(row.review_scope),
+    review_note: text(row.review_note),
   };
+}
+
+function normalizeReviewScope(value: unknown): CorrectionScope | undefined {
+  const scope = text(value).trim().toLowerCase();
+  return ["combined", "proof", "application", "both"].includes(scope)
+    ? (scope as CorrectionScope)
+    : undefined;
 }
 
 function toMembership(row: Row): Membership {
@@ -429,6 +501,7 @@ function toRenewalLog(row: Row): RenewalLog {
       Number.isFinite(period) && period > 0 ? period : DEFAULT_RENEWAL_MONTHS,
     reason: text(row.reason),
     created_at: text(row.created_at),
+    idempotency_key: text(row.idempotency_key),
   };
 }
 
@@ -464,6 +537,24 @@ function activityLogRow(log: ActivityLog): string[] {
   });
 }
 
+function applicationRow(application: Application): string[] {
+  return HEADERS.applications.map((header) =>
+    text(application[header as keyof Application]),
+  );
+}
+
+function paymentRow(payment: Payment): string[] {
+  return HEADERS.payments.map((header) =>
+    text(payment[header as keyof Payment]),
+  );
+}
+
+function notificationLogRow(log: NotificationLog): string[] {
+  return HEADERS.notifications.map((header) =>
+    text(log[header as keyof NotificationLog]),
+  );
+}
+
 async function writeActivityLog(input: {
   entity_type: ActivityLog["entity_type"];
   entity_id: string;
@@ -491,6 +582,36 @@ async function writeActivityLog(input: {
     created_at: now,
   };
   await appendRows(TABS.activity_logs, [activityLogRow(log)]);
+  return log;
+}
+
+/** Record delivery attempts without exposing credentials or message contents. */
+export async function writeNotificationLog(input: {
+  entity_type: NotificationLog["entity_type"];
+  entity_id: string;
+  passer_id?: string;
+  email: string;
+  event: string;
+  recipient: string;
+  status: NotificationLog["status"];
+  provider?: string;
+  error?: string;
+  created_at?: string;
+}): Promise<NotificationLog> {
+  const log: NotificationLog = {
+    notification_id: `N_${randomUUID().replaceAll("-", "").slice(0, 12)}`,
+    entity_type: input.entity_type,
+    entity_id: input.entity_id,
+    passer_id: input.passer_id || "",
+    email: input.email.toLowerCase(),
+    event: text(input.event).trim().slice(0, 100),
+    recipient: input.recipient.toLowerCase(),
+    status: input.status,
+    provider: text(input.provider || "email-relay").trim().slice(0, 100),
+    error: text(input.error).trim().slice(0, 500),
+    created_at: input.created_at || new Date().toISOString(),
+  };
+  await appendRows(TABS.notifications, [notificationLogRow(log)]);
   return log;
 }
 
@@ -540,16 +661,38 @@ function cleanPageText(value: unknown, maxLength: number): string {
   return text(value).trim().slice(0, maxLength);
 }
 
-function cleanPageUrl(value: unknown, label: string): string {
-  const url = cleanPageText(value, 2000);
-  if (!url) return "";
-  try {
-    const parsed = new URL(url);
-    if (!["http:", "https:"].includes(parsed.protocol)) throw new Error();
-    return url;
-  } catch {
-    throw new Error(`${label} must be a valid http(s) URL.`);
+function cleanPageUrl(
+  value: unknown,
+  label: string,
+  { allowHttp = true }: { allowHttp?: boolean } = {},
+): string {
+  const raw = text(value);
+  if (raw.length > 2000) {
+    throw new Error(`${label} is too long.`);
   }
+  if (/[\u0000-\u001f\u007f]/.test(raw)) {
+    throw new Error(`${label} contains invalid characters.`);
+  }
+  const url = raw.trim();
+  if (!url) return "";
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    throw new Error(`${label} must be a valid URL.`);
+  }
+  if (
+    parsed.protocol !== "https:" &&
+    !(allowHttp && parsed.protocol === "http:")
+  ) {
+    throw new Error(
+      `${label} must be a valid ${allowHttp ? "http(s)" : "HTTPS"} URL.`,
+    );
+  }
+  if (parsed.username || parsed.password) {
+    throw new Error(`${label} must not contain credentials.`);
+  }
+  return url;
 }
 
 function cleanPhotoUrl(value: unknown): string {
@@ -590,11 +733,23 @@ async function writePageLog(
   return log;
 }
 
-async function setPasserStatus(email: string, status: string) {
+async function setPasserStatus(
+  passer: Pick<Passer, "passer_id" | "email">,
+  status: string,
+) {
   const rows = await readTab(TABS.passers);
-  const idx = rows.findIndex(
-    (row) => text(row.email).toLowerCase() === email.toLowerCase(),
-  );
+  // A non-empty passer ID is authoritative. Email is only a compatibility
+  // fallback for legacy rows that do not have an ID of their own.
+  let idx = passer.passer_id
+    ? rows.findIndex((row) => text(row.passer_id) === passer.passer_id)
+    : -1;
+  if (idx < 0) {
+    idx = rows.findIndex(
+      (row) =>
+        !text(row.passer_id) &&
+        text(row.email).toLowerCase() === passer.email.toLowerCase(),
+    );
+  }
   if (idx < 0) return;
   const sheetRow = idx + 2;
   await setCell(
@@ -682,11 +837,13 @@ export async function listMemberships(): Promise<Membership[]> {
 
 export async function getMembershipByPasserId(
   passerId: string,
+  email?: string,
 ): Promise<Membership | null> {
-  const membership = (await listMemberships()).find(
-    (row) => row.passer_id === passerId,
-  );
-  return membership || null;
+  const memberships = await listMemberships();
+  return findMembershipForPasser(memberships, {
+    passer_id: passerId,
+    email: email || "",
+  });
 }
 
 export async function getMembershipByEmail(
@@ -713,6 +870,32 @@ export async function listActivityLogs(limit = 200): Promise<ActivityLog[]> {
     .slice(0, Math.max(0, limit));
 }
 
+export async function listNotificationLogs(
+  limit = 100,
+): Promise<NotificationLog[]> {
+  return (await readTab(TABS.notifications))
+    .filter((row) => text(row.notification_id).trim())
+    .map((row) => ({
+      notification_id: text(row.notification_id),
+      entity_type: text(row.entity_type).toLowerCase() === "payment"
+        ? ("payment" as const)
+        : ("application" as const),
+      entity_id: text(row.entity_id),
+      passer_id: text(row.passer_id),
+      email: text(row.email).toLowerCase(),
+      event: text(row.event),
+      recipient: text(row.recipient).toLowerCase(),
+      status: (["sent", "skipped", "failed"].includes(text(row.status))
+        ? text(row.status)
+        : "failed") as NotificationLog["status"],
+      provider: text(row.provider),
+      error: text(row.error),
+      created_at: text(row.created_at),
+    }))
+    .sort((a, b) => b.created_at.localeCompare(a.created_at))
+    .slice(0, Math.max(0, limit));
+}
+
 /**
  * Create or extend a membership and write an audit record. The caller must
  * already have verified an admin session for manual renewals.
@@ -723,12 +906,24 @@ export async function renewMembershipForPasser(
     adminEmail: string;
     periodMonths?: number;
     reason?: string;
+    idempotencyKey?: string;
   },
 ): Promise<{
   membership: Membership;
   previous: Membership | null;
   log: RenewalLog;
+  replayed: boolean;
 }> {
+  const rawIdempotencyKey = options.idempotencyKey;
+  if (
+    rawIdempotencyKey !== undefined &&
+    (typeof rawIdempotencyKey !== "string" ||
+      rawIdempotencyKey.length > 200 ||
+      /[\u0000-\u001f\u007f]/.test(rawIdempotencyKey))
+  ) {
+    throw new Error("Invalid idempotency key.");
+  }
+  const idempotencyKey = rawIdempotencyKey?.trim() || "";
   const periodMonths = options.periodMonths ?? DEFAULT_RENEWAL_MONTHS;
   if (
     !Number.isInteger(periodMonths) ||
@@ -738,12 +933,39 @@ export async function renewMembershipForPasser(
     throw new Error("Renewal period must be between 1 and 120 months.");
   }
 
+  if (idempotencyKey) {
+    const existingLogs = await readTab(TABS.renewal_logs);
+    const existingLog = existingLogs.find(
+      (row) => text(row.idempotency_key) === idempotencyKey,
+    );
+    if (existingLog) {
+      if (text(existingLog.passer_id) !== passer.passer_id) {
+        throw new Error("The idempotency key belongs to a different passer.");
+      }
+      const membership = await getMembershipByPasserId(
+        passer.passer_id,
+        passer.email,
+      );
+      if (!membership) {
+        throw new Error("A renewal was already recorded but its membership is missing. Please repair it manually.");
+      }
+      return { membership, previous: null, log: toRenewalLog(existingLog), replayed: true };
+    }
+  }
+
   const rows = await readTab(TABS.memberships);
-  const idx = rows.findIndex(
-    (row) =>
-      (text(row.passer_id) && text(row.passer_id) === passer.passer_id) ||
-      text(row.email).toLowerCase() === passer.email.toLowerCase(),
-  );
+  // Never let a matching email override a different non-empty passer ID.
+  // The email fallback is only for legacy membership rows with a blank ID.
+  let idx = passer.passer_id
+    ? rows.findIndex((row) => text(row.passer_id) === passer.passer_id)
+    : -1;
+  if (idx < 0) {
+    idx = rows.findIndex(
+      (row) =>
+        !text(row.passer_id) &&
+        text(row.email).toLowerCase() === passer.email.toLowerCase(),
+    );
+  }
   const previous = idx >= 0 ? toMembership(rows[idx]) : null;
   const renewal = calculateRenewal(previous, periodMonths);
   const now = new Date().toISOString();
@@ -786,6 +1008,7 @@ export async function renewMembershipForPasser(
       options.reason ||
       (previous ? "Admin renewal" : "Initial membership activation"),
     created_at: now,
+    idempotency_key: idempotencyKey,
   };
   await appendRows(TABS.renewal_logs, [renewalLogRow(log)]);
   await writeActivityLog({
@@ -800,9 +1023,9 @@ export async function renewMembershipForPasser(
     note: log.reason,
     created_at: now,
   });
-  await setPasserStatus(passer.email, "member");
+  await setPasserStatus(passer, "member");
 
-  return { membership, previous, log };
+  return { membership, previous, log, replayed: false };
 }
 
 // ---------- Student pages ----------
@@ -897,7 +1120,7 @@ export async function createStudentPage(
       cleanPageText(input.title, 200) ||
       `${passer.full_name} · ${passer.program_code}`,
     photo_url: cleanPhotoUrl(input.photo_url),
-    lms_url: cleanPageUrl(input.lms_url, "LMS URL"),
+    lms_url: cleanPageUrl(input.lms_url, "LMS URL", { allowHttp: false }),
     profile_content: cleanPageText(input.profile_content, 10000),
     membership_content: cleanPageText(input.membership_content, 10000),
     status: "draft",
@@ -948,7 +1171,7 @@ export async function updateStudentPage(
     lms_url:
       patch.lms_url === undefined
         ? previous.lms_url
-        : cleanPageUrl(patch.lms_url, "LMS URL"),
+        : cleanPageUrl(patch.lms_url, "LMS URL", { allowHttp: false }),
     profile_content:
       patch.profile_content === undefined
         ? previous.profile_content
@@ -1056,12 +1279,15 @@ export async function addPassers(
     email: string;
     batch?: string;
   }[],
+  options: { validProgramCodes?: string[] } = {},
 ): Promise<{ imported: number; skipped: number }> {
   const existingEmails = new Set(
     (await listPassers()).map((passer) => passer.email.toLowerCase()),
   );
   const seen = new Set<string>();
-  const validCodes = new Set(PROGRAMS.map((program) => program.code));
+  const validCodes = new Set(
+    options.validProgramCodes || PROGRAMS.map((program) => program.code),
+  );
   const rows: string[][] = [];
   let skipped = 0;
   const now = new Date().toISOString();
@@ -1131,29 +1357,39 @@ function programRow(program: Program): string[] {
 }
 
 export async function getPrograms(): Promise<Program[]> {
-  let rows = (await readTab(TABS.programs)).map(toProgram);
-  const existingCodes = new Set(rows.map((program) => program.code));
-  const missing = PROGRAMS.filter((program) => !existingCodes.has(program.code));
-  if (missing.length > 0) {
-    await appendRows(TABS.programs, missing.map(programRow));
-    rows = (await readTab(TABS.programs)).map(toProgram);
+  // Reads must be side-effect-free: public directory/profile pages call this
+  // function and must never append seed rows or race to duplicate them.
+  const byCode = new Map<string, Program>();
+  for (const program of (await readTab(TABS.programs)).map(toProgram)) {
+    if (program.code) byCode.set(program.code, program);
+  }
+  for (const seed of PROGRAMS) {
+    if (!byCode.has(seed.code)) byCode.set(seed.code, seed);
   }
   const order = new Map(PROGRAMS.map((program, index) => [program.code, index]));
-  return rows.sort(
+  return Array.from(byCode.values()).sort(
     (a, b) => (order.get(a.code) ?? 999) - (order.get(b.code) ?? 999),
   );
 }
 
 export async function upsertProgram(code: string, patch: Partial<Program>) {
   const rows = await readTab(TABS.programs);
+  const normalizedCode = code.trim().toUpperCase();
   const idx = rows.findIndex(
-    (row) => text(row.code).toUpperCase() === code.toUpperCase(),
+    (row) => text(row.code).toUpperCase() === normalizedCode,
   );
-  if (idx < 0) throw new Error(`Program ${code} was not found.`);
+  if (idx < 0) {
+    // The admin editor can persist a seed default on its first edit. Custom
+    // programs still require an existing row rather than being created here.
+    const seed = PROGRAMS.find((program) => program.code === normalizedCode);
+    if (!seed) throw new Error(`Program ${code} was not found.`);
+    await appendRows(TABS.programs, [programRow({ ...seed, ...patch, code: seed.code })]);
+    return;
+  }
   const merged: Record<string, unknown> = {
     ...rows[idx],
     ...patch,
-    code: code.toUpperCase(),
+    code: normalizedCode,
   };
   await updateRow(
     TABS.programs,
@@ -1167,6 +1403,15 @@ export async function listApplications(): Promise<Application[]> {
   return (await readTab(TABS.applications))
     .filter((row) => text(row.email).trim())
     .map(toApplication);
+}
+
+export async function getApplicationById(
+  applicationId: string,
+): Promise<Application | null> {
+  const application = (await listApplications()).find(
+    (item) => item.application_id === applicationId,
+  );
+  return application || null;
 }
 
 export async function addApplication(a: {
@@ -1186,11 +1431,7 @@ export async function addApplication(a: {
     applied_at: new Date().toISOString(),
     testimonial: a.testimonial || "",
   };
-  await appendRows(TABS.applications, [
-    HEADERS.applications.map((header) =>
-      text(rec[header as keyof Application]),
-    ),
-  ]);
+  await appendRows(TABS.applications, [applicationRow(rec)]);
   await writeActivityLog({
     entity_type: "application",
     entity_id: rec.application_id,
@@ -1223,25 +1464,117 @@ export async function updateApplicationTestimonial(
     // A new proof upload will move this back to submitted.
     status: "pending",
   };
-  await updateRow(
-    TABS.applications,
-    idx + 2,
-    HEADERS.applications.map((header) =>
-      text(updated[header as keyof Application]),
-    ),
-  );
+  await updateRow(TABS.applications, idx + 2, applicationRow(updated));
   await writeActivityLog({
     entity_type: "application",
     entity_id: applicationId,
     passer_id: previous.passer_id,
     email: previous.email,
     actor_email: actorEmail,
-    action: "application.updated",
+    action: previous.status.toLowerCase() === "rejected"
+      ? "application.resubmitted"
+      : "application.updated",
     old_value: previous.status,
     new_value: updated.status,
-    note: "Testimonial updated; ready for proof review",
+    note: previous.status.toLowerCase() === "rejected"
+      ? "Application corrections resubmitted; ready for admin review"
+      : "Testimonial updated; ready for proof review",
   });
   return updated;
+}
+
+export type ApplicationTrackingUpdate = {
+  application: Application;
+  changed: boolean;
+};
+
+export async function updateApplicationTracking(
+  applicationId: string,
+  input: {
+    trackingNumber?: string;
+    trackingUrl?: string;
+    trackingStatus?: string;
+  },
+  adminEmail: string,
+): Promise<ApplicationTrackingUpdate> {
+  for (const [key, maxLength] of [
+    ["trackingNumber", 100],
+    ["trackingUrl", 2000],
+    ["trackingStatus", 50],
+  ] as const) {
+    const value = input[key];
+    if (value === undefined) continue;
+    if (typeof value !== "string") {
+      throw new Error(`${key} must be text.`);
+    }
+    if (value.length > maxLength) {
+      throw new Error(`${key} is too long.`);
+    }
+    if (/[\u0000-\u001f\u007f]/.test(value)) {
+      throw new Error("Tracking details contain invalid characters.");
+    }
+  }
+  const rows = await readTab(TABS.applications);
+  const idx = rows.findIndex(
+    (row) => text(row.application_id) === applicationId,
+  );
+  if (idx < 0) throw new Error("Application not found.");
+  if (
+    input.trackingNumber === undefined &&
+    input.trackingUrl === undefined &&
+    input.trackingStatus === undefined
+  ) {
+    throw new Error("Provide a tracking number, URL, or status.");
+  }
+  const previous = toApplication(rows[idx]);
+  const trackingNumber = input.trackingNumber === undefined
+    ? previous.tracking_number || ""
+    : cleanPageText(input.trackingNumber, 100);
+  const trackingStatus = input.trackingStatus === undefined
+    ? previous.tracking_status || ""
+    : cleanPageText(input.trackingStatus, 50);
+  if (
+    /[\u0000-\u001f\u007f]/.test(trackingNumber) ||
+    /[\u0000-\u001f\u007f]/.test(trackingStatus)
+  ) {
+    throw new Error("Tracking details contain invalid characters.");
+  }
+  const trackingUrl = input.trackingUrl === undefined
+    ? previous.tracking_url || ""
+    : cleanPageUrl(input.trackingUrl, "Tracking URL", { allowHttp: false });
+  if (!trackingNumber && !trackingUrl && !trackingStatus) {
+    throw new Error("Provide at least one tracking detail.");
+  }
+  if (
+    trackingNumber === (previous.tracking_number || "") &&
+    trackingUrl === (previous.tracking_url || "") &&
+    trackingStatus === (previous.tracking_status || "")
+  ) {
+    return { application: previous, changed: false };
+  }
+  const now = new Date().toISOString();
+  const updated: Application = {
+    ...previous,
+    tracking_number: trackingNumber,
+    tracking_url: trackingUrl,
+    tracking_status: trackingStatus,
+    tracking_updated_at: now,
+    tracking_updated_by: adminEmail.toLowerCase(),
+  };
+  await updateRow(TABS.applications, idx + 2, applicationRow(updated));
+  await writeActivityLog({
+    entity_type: "application",
+    entity_id: applicationId,
+    passer_id: previous.passer_id,
+    email: previous.email,
+    actor_email: adminEmail,
+    action: "application.tracking_updated",
+    old_value: previous.tracking_number || previous.tracking_status || "",
+    new_value: updated.tracking_number || updated.tracking_status || "",
+    note: `Tracking details updated${updated.tracking_status ? ` · ${updated.tracking_status}` : ""}`,
+    created_at: now,
+  });
+  return { application: updated, changed: true };
 }
 
 export async function setApplicationStatus(
@@ -1283,6 +1616,7 @@ export async function addPayment(p: {
   batch?: string;
   drive_file_id: string;
   file_url: string;
+  resubmission?: boolean;
 }): Promise<Payment> {
   const rec: Payment = {
     payment_id: `PAY_${randomUUID().replaceAll("-", "").slice(0, 12)}`,
@@ -1295,9 +1629,7 @@ export async function addPayment(p: {
     reviewed_by: "",
     reviewed_at: "",
   };
-  await appendRows(TABS.payments, [
-    HEADERS.payments.map((header) => text(rec[header as keyof Payment])),
-  ]);
+  await appendRows(TABS.payments, [paymentRow(rec)]);
   await setApplicationStatus(p.application_id, "submitted");
   const passer = p.passer_id ? null : await getPasserByEmail(p.email);
   await writeActivityLog({
@@ -1306,66 +1638,287 @@ export async function addPayment(p: {
     passer_id: p.passer_id || passer?.passer_id || "",
     email: rec.email,
     actor_email: rec.email,
-    action: "payment.submitted",
+    action: p.resubmission ? "payment.resubmitted" : "payment.submitted",
     new_value: rec.status,
-    note: "Proof of payment uploaded for admin review",
+    note: p.resubmission
+      ? "Replacement proof of payment uploaded for admin review"
+      : "Proof of payment uploaded for admin review",
   });
   return rec;
 }
 
-export async function updatePaymentStatus(
-  payment_id: string,
-  status: "approved" | "rejected",
-  reviewer: string,
-  note = "",
-) {
-  const rows = await readTab(TABS.payments);
-  const idx = rows.findIndex((row) => row.payment_id === payment_id);
-  if (idx < 0) throw new Error(`Payment ${payment_id} was not found.`);
-  const row = rows[idx];
-  // Do not extend a membership twice when an admin clicks Approve again.
-  if (row.status === "approved" && status === "approved") {
-    return toPayment(row);
+export type ApplicationReviewResult = {
+  application: Application;
+  payment: Payment | null;
+  passer: Passer | null;
+  membership: Membership | null;
+  previousApplication: Application;
+  previousPayment: Payment | null;
+  decision: ReviewDecision;
+  scope: CorrectionScope;
+  changed: boolean;
+};
+
+/**
+ * Apply one admin decision to the application and its latest proof. A proof-only
+ * correction leaves the application pending/active; only an application-scoped
+ * correction marks the application rejected. Approval initializes or renews
+ * membership once and records both sides of the decision.
+ */
+export async function reviewApplicationAndProof(input: {
+  applicationId?: string;
+  paymentId?: string;
+  decision: ReviewDecision;
+  scope?: CorrectionScope;
+  reviewer: string;
+  note?: string;
+}): Promise<ApplicationReviewResult> {
+  if (!input.applicationId && !input.paymentId) {
+    throw new Error("Application or payment ID is required.");
   }
+  if (!["approved", "rejected"].includes(input.decision)) {
+    throw new Error("Invalid review decision.");
+  }
+  const scope = input.scope || (input.decision === "approved" ? "combined" : "proof");
+  if (!["combined", "proof", "application", "both"].includes(scope)) {
+    throw new Error("Invalid correction scope.");
+  }
+  const reviewer = input.reviewer.trim().toLowerCase();
+  if (!reviewer) throw new Error("Reviewer email is required.");
+  const note = text(input.note).trim().slice(0, 1000);
+  if (input.decision === "rejected" && !note) {
+    throw new Error("Add a short reason so the student knows what to fix.");
+  }
+
+  const applicationRows = await readTab(TABS.applications);
+  const paymentRows = await readTab(TABS.payments);
+  const requestedPaymentIndex = input.paymentId
+    ? paymentRows.findIndex((row) => text(row.payment_id) === input.paymentId)
+    : -1;
+  if (input.paymentId && requestedPaymentIndex < 0) {
+    throw new Error(`Payment ${input.paymentId} was not found.`);
+  }
+  const requestedPayment = requestedPaymentIndex >= 0
+    ? toPayment(paymentRows[requestedPaymentIndex])
+    : null;
+  const applicationIndex = input.applicationId
+    ? applicationRows.findIndex(
+        (row) => text(row.application_id) === input.applicationId,
+      )
+    : applicationRows.findIndex(
+        (row) => text(row.application_id) === requestedPayment?.application_id,
+      );
+  if (applicationIndex < 0) throw new Error("Application not found.");
+  const previousApplication = toApplication(applicationRows[applicationIndex]);
+  if (requestedPayment && requestedPayment.application_id !== previousApplication.application_id) {
+    throw new Error("The payment does not belong to this application.");
+  }
+
+  const ownPaymentIndexes = paymentRows
+    .map((row, index) => ({ row, index }))
+    .filter(({ row }) => text(row.application_id) === previousApplication.application_id)
+    .map(({ index }) => index);
+  const latestPaymentIndex = ownPaymentIndexes[ownPaymentIndexes.length - 1] ?? -1;
+  const paymentIndex = input.paymentId ? requestedPaymentIndex : latestPaymentIndex;
+  if (paymentIndex >= 0 && paymentIndex !== latestPaymentIndex) {
+    throw new Error("A newer proof has already been uploaded. Review the latest proof instead.");
+  }
+  const previousPayment = paymentIndex >= 0 ? toPayment(paymentRows[paymentIndex]) : null;
+  if (input.decision === "approved" && !previousPayment) {
+    throw new Error("Upload proof of payment before approving the application.");
+  }
+  if (input.decision === "rejected" && scope === "proof" && !previousPayment) {
+    throw new Error("There is no proof to correct. Choose an application correction instead.");
+  }
+
+  const applicationApproved = previousApplication.status.trim().toLowerCase() === "approved";
+  const paymentApproved = previousPayment?.status.trim().toLowerCase() === "approved";
+  if (
+    input.decision === "approved" &&
+    previousPayment?.status.trim().toLowerCase() === "rejected" &&
+    !applicationApproved
+  ) {
+    throw new Error("Upload a replacement proof before approving the application.");
+  }
+  if ((applicationApproved || paymentApproved) && input.decision === "rejected") {
+    throw new Error("An approved application or proof cannot be rejected.");
+  }
+  if (previousApplication.status.trim().toLowerCase() === "rejected" && input.decision === "approved") {
+    throw new Error("The student must correct and resubmit the application before approval.");
+  }
+
+  // Application-only feedback leaves a pending proof untouched. Proof and
+  // combined corrections reject the proof so a replacement can be uploaded.
+  const transition = getReviewTransition({
+    applicationStatus: previousApplication.status,
+    paymentStatus: previousPayment?.status,
+    decision: input.decision,
+    scope,
+  });
+  const nextApplicationStatus = transition.applicationStatus;
+  const nextPaymentStatus = transition.paymentStatus;
+  const changesPayment = transition.changesPayment;
   const reviewedAt = new Date().toISOString();
-  const updated: Row = {
-    ...row,
-    status,
+
+  // Resolve the owner before writing anything. A stable passer ID always wins;
+  // email is only a fallback for legacy applications with a blank passer_id.
+  const passer = previousApplication.passer_id
+    ? await getPasserById(previousApplication.passer_id)
+    : previousApplication.email
+      ? await getPasserByEmail(previousApplication.email)
+      : null;
+  if (input.decision === "approved" && !passer) {
+    throw new Error("The application passer could not be found; approval was not saved.");
+  }
+  const updatedApplication: Application = {
+    ...previousApplication,
+    status: nextApplicationStatus,
+    review_scope: scope,
+    review_note: note,
     reviewed_by: reviewer,
     reviewed_at: reviewedAt,
   };
-  await updateRow(
-    TABS.payments,
-    idx + 2,
-    HEADERS.payments.map((header) => text(updated[header])),
-  );
-  await setApplicationStatus(row.application_id, status);
-  const passer = row.email ? await getPasserByEmail(row.email) : null;
-  if (status === "approved" && row.email) {
-    if (passer) {
-      await renewMembershipForPasser(passer, {
-        adminEmail: reviewer,
-        reason: `Payment ${payment_id} approved`,
+  const updatedPayment: Payment | null = previousPayment
+    ? changesPayment
+      ? {
+          ...previousPayment,
+          status: nextPaymentStatus,
+          reviewed_by: reviewer,
+          reviewed_at: reviewedAt,
+          review_scope: scope,
+          review_note: note,
+        }
+      : previousPayment
+    : null;
+
+  // Repeating the same decision is a no-op, which makes double clicks safe.
+  const unchanged =
+    previousApplication.status === updatedApplication.status &&
+    previousApplication.review_scope === updatedApplication.review_scope &&
+    previousApplication.review_note === updatedApplication.review_note &&
+    previousPayment?.status === updatedPayment?.status &&
+    previousPayment?.review_scope === updatedPayment?.review_scope &&
+    previousPayment?.review_note === updatedPayment?.review_note;
+  if (!unchanged) {
+    const rowUpdates: { tab: string; row: number; values: string[] }[] = [
+      {
+        tab: TABS.applications,
+        row: applicationIndex + 2,
+        values: applicationRow(updatedApplication),
+      },
+    ];
+    if (changesPayment && previousPayment && updatedPayment && paymentIndex >= 0) {
+      rowUpdates.push({
+        tab: TABS.payments,
+        row: paymentIndex + 2,
+        values: paymentRow(updatedPayment),
       });
-    } else {
-      await setPasserStatus(row.email, "member");
     }
-  } else if (row.email) {
-    await setPasserStatus(row.email, "imported");
+    await updateRows(rowUpdates);
+  }
+
+  let membership: Membership | null = null;
+  let membershipChanged = false;
+  if (input.decision === "approved") {
+    const alreadyApproved = applicationApproved || paymentApproved;
+    const existingMembership = passer
+      ? await getMembershipByPasserId(passer.passer_id, passer.email)
+      : null;
+    // If an older record already has one approved side, do not extend it a
+    // second time. Repair only a missing membership record.
+    if (passer && (!alreadyApproved || !existingMembership)) {
+      const renewed = await renewMembershipForPasser(passer, {
+        adminEmail: reviewer,
+        reason: `Combined application and proof approval ${previousApplication.application_id}`,
+        idempotencyKey: `combined-review:${previousApplication.application_id}:${previousPayment?.payment_id || "no-proof"}`,
+      });
+      membership = renewed.membership;
+      membershipChanged = true;
+    }
+  }
+
+  const changed = !unchanged || membershipChanged;
+  if (!changed) {
+    return {
+      application: previousApplication,
+      payment: previousPayment,
+      passer,
+      membership,
+      previousApplication,
+      previousPayment,
+      decision: input.decision,
+      scope,
+      changed: false,
+    };
+  }
+
+  const feedback = note || (input.decision === "approved"
+    ? "Application and proof of payment approved."
+    : scope === "proof"
+      ? "Please upload a corrected proof of payment. Your application remains active."
+      : scope === "application"
+        ? "Please correct your application. Your current proof remains under review."
+        : "Please correct the application and upload a replacement proof.");
+  if (changesPayment && updatedPayment) {
+    await writeActivityLog({
+      entity_type: "payment",
+      entity_id: updatedPayment.payment_id,
+      passer_id: previousApplication.passer_id,
+      email: previousApplication.email,
+      actor_email: reviewer,
+      action: input.decision === "approved" ? "payment.approved" : "payment.rejected",
+      old_value: previousPayment?.status || "",
+      new_value: updatedPayment.status,
+      note: feedback,
+      created_at: reviewedAt,
+    });
   }
   await writeActivityLog({
-    entity_type: "payment",
-    entity_id: payment_id,
-    passer_id: passer?.passer_id || "",
-    email: row.email,
+    entity_type: "application",
+    entity_id: previousApplication.application_id,
+    passer_id: previousApplication.passer_id,
+    email: previousApplication.email,
     actor_email: reviewer,
-    action: status === "approved" ? "payment.approved" : "payment.rejected",
-    old_value: text(row.status),
-    new_value: status,
-    note,
+    action: input.decision === "approved"
+      ? "application.approved"
+      : scope === "proof"
+        ? "application.corrections_requested"
+        : "application.rejected",
+    old_value: previousApplication.status,
+    new_value: updatedApplication.status,
+    note: feedback,
     created_at: reviewedAt,
   });
-  return toPayment(updated);
+
+  return {
+    application: updatedApplication,
+    payment: updatedPayment,
+    passer,
+    membership,
+    previousApplication,
+    previousPayment,
+    decision: input.decision,
+    scope,
+    changed: true,
+  };
+}
+
+/** Backwards-compatible payment endpoint; rejection now defaults to proof only. */
+export async function updatePaymentStatus(
+  payment_id: string,
+  status: ReviewDecision,
+  reviewer: string,
+  note = "",
+): Promise<Payment> {
+  const result = await reviewApplicationAndProof({
+    paymentId: payment_id,
+    decision: status,
+    scope: status === "approved" ? "combined" : "proof",
+    reviewer,
+    note,
+  });
+  if (!result.payment) throw new Error("Payment was not found.");
+  return result.payment;
 }
 
 // ---------- Public import ----------

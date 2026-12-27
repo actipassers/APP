@@ -9,6 +9,7 @@ export default function ProofUpload({ resubmission = false }: { resubmission?: b
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
+  const [notificationStatus, setNotificationStatus] = useState<string>("");
   const [error, setError] = useState("");
   const router = useRouter();
 
@@ -27,10 +28,14 @@ export default function ProofUpload({ resubmission = false }: { resubmission?: b
         method: "POST",
         body: form,
       });
+      const data = (await response.json().catch(() => ({}))) as {
+        error?: string;
+        notificationStatus?: string;
+      };
       if (!response.ok) {
-        const data = await response.json().catch(() => ({}));
         throw new Error(data.error || "Upload failed.");
       }
+      setNotificationStatus(data.notificationStatus || "");
       setDone(true);
       router.refresh();
     } catch (cause) {
@@ -45,6 +50,15 @@ export default function ProofUpload({ resubmission = false }: { resubmission?: b
       <div className="rounded-xl bg-emerald-50 p-4 text-sm text-emerald-800" role="status">
         <p className="font-semibold">Proof uploaded for review.</p>
         <p className="mt-1 leading-6">Your admin will review it and update your status here.</p>
+        {notificationStatus && (
+          <p className="mt-2 text-xs">
+            {notificationStatus === "sent"
+              ? "A review confirmation email was sent."
+              : notificationStatus === "failed"
+                ? "The confirmation email could not be sent; your proof is still saved."
+                : "Email notifications are not configured; your proof is saved on this dashboard."}
+          </p>
+        )}
       </div>
     );
   }

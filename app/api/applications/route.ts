@@ -12,7 +12,11 @@ import {
   isHoneypotTriggered,
   verifyCsrfRequest,
 } from "@/lib/http-security";
-import { canEditApplication } from "@/lib/workflow";
+import { canEditApplication, ownsApplication } from "@/lib/workflow";
+import {
+  membershipDashboardUrl,
+  notifyStudent,
+} from "@/lib/notification-service";
 
 export const dynamic = "force-dynamic";
 
@@ -33,8 +37,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Not a passer" }, { status: 403 });
   }
 
-  const existing = (await listApplications()).filter(
-    (application) => application.email === passer.email,
+  const existing = (await listApplications()).filter((application) =>
+    ownsApplication(application, passer),
   );
   if (existing.length > 0) {
     return NextResponse.json({ error: "Application already submitted" }, { status: 400 });
@@ -43,6 +47,9 @@ export async function POST(request: NextRequest) {
   const body = (await request.json().catch(() => ({}))) || {};
   if (isHoneypotTriggered(body.website)) {
     return NextResponse.json({ error: "Invalid request" }, { status: 400 });
+  }
+  if (body.testimonial !== undefined && typeof body.testimonial !== "string") {
+    return NextResponse.json({ error: "Testimonial must be text." }, { status: 400 });
   }
   const testimonial = typeof body.testimonial === "string" ? body.testimonial.trim() : "";
   if (testimonial.length > 2000) {
@@ -55,10 +62,25 @@ export async function POST(request: NextRequest) {
     batch: passer.batch || "",
     testimonial,
   });
+  const notification = await notifyStudent({
+    event: "application.submitted",
+    entityType: "application",
+    entityId: application.application_id,
+    passerId: passer.passer_id,
+    to: passer.email,
+    fullName: passer.full_name,
+    applicationId: application.application_id,
+    programCode: passer.program_code,
+    batch: passer.batch,
+    dashboardUrl: membershipDashboardUrl(),
+  });
 
   revalidatePath("/dashboard");
   revalidatePath("/admin/monitoring");
-  return NextResponse.json({ application }, { status: 201 });
+  return NextResponse.json(
+    { application, notificationStatus: notification.status },
+    { status: 201 },
+  );
 }
 
 export async function PATCH(request: NextRequest) {
@@ -78,16 +100,37 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ error: "Not a passer" }, { status: 403 });
   }
   const body = (await request.json().catch(() => ({}))) || {};
+  // A student edit is deliberately limited to the testimonial. Do not let a
+  // crafted PATCH silently clear the testimonial or attempt to change status,
+  // ownership, program, batch, payment, or any other application field.
+  const forbiddenEditField = Object.keys(body).find(
+    (key) => key !== "testimonial" && key !== "website",
+  );
+  if (forbiddenEditField) {
+    return NextResponse.json(
+      { error: "Only the testimonial can be edited." },
+      { status: 403 },
+    );
+  }
   if (isHoneypotTriggered(body.website)) {
     return NextResponse.json({ error: "Invalid request" }, { status: 400 });
   }
-  const testimonial = typeof body.testimonial === "string" ? body.testimonial.trim() : "";
+  if (!Object.prototype.hasOwnProperty.call(body, "testimonial")) {
+    return NextResponse.json(
+      { error: "A testimonial value is required for this edit." },
+      { status: 400 },
+    );
+  }
+  if (typeof body.testimonial !== "string") {
+    return NextResponse.json({ error: "Testimonial must be text." }, { status: 400 });
+  }
+  const testimonial = body.testimonial.trim();
   if (testimonial.length > 2000) {
     return NextResponse.json({ error: "Testimonial is too long" }, { status: 400 });
   }
 
   const application = (await listApplications())
-    .filter((item) => item.email === passer.email)
+    .filter((item) => ownsApplication(item, passer))
     .sort((a, b) => b.applied_at.localeCompare(a.applied_at))[0];
   if (!application) {
     return NextResponse.json({ error: "Apply first" }, { status: 404 });

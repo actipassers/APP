@@ -75,7 +75,8 @@ master-Sheet writes or Drive uploads.
 - **Share both the master Sheet and Drive folder with the service account email
   as Editor.** The app creates missing `passers`, `programs`, `applications`,
   `payments`, `admins`, `memberships`, `renewal_logs`, `pages`, `page_logs`,
-  and `page_secrets` tabs and their headers when needed.
+  `page_secrets`, `activity_logs`, and `notifications` tabs and their headers
+  when needed. The app appends new columns without shifting existing data.
 - Before the first sign-in, create an `admins` tab in the master Sheet with the
   header row `email | role`, then add your own row, for example
   `you@gmail.com | admin`. This initial row is necessary because an admin must
@@ -101,7 +102,9 @@ master-Sheet writes or Drive uploads.
 - The default renewal period is **24 months**. Active members extend their
   existing expiry; expired members start a new period on the renewal date.
 - Dates use **Asia/Manila**. Admin renewal requires an admin session and CSRF
-  token; the honeypot field is only an additional bot check.
+  token; the honeypot field is only an additional bot check. The renewal UI keeps
+  and reuses an idempotency key after a failed request so a retry does not extend
+  the membership twice.
 
 ## Student pages
 - Open **Admin → Student Pages** (`/admin/pages`) to create, edit, preview, and
@@ -120,12 +123,13 @@ master-Sheet writes or Drive uploads.
   records or protected page fields in the browser's client/RSC payload.
 
 ## Add passers
-Create a **publicly viewable** Google Sheet with columns `full name`, `email`,
-`program` (a code such as `NCB`, or the full program name), and `batch` (for
-example `2026-Batch-1`). `batch_name`, `batch number`, and their underscore
-variants are also accepted. Paste its link into `/admin/import`. Both normal
-shared links and **Publish to web** links are supported. To select a tab, append
-`?sheet=TabName` to the link.
+Upload an `.xlsx`/`.csv` file at `/admin/import`, or create a **publicly
+viewable** Google Sheet with columns `full name`, `email`, `program` (a code such
+as `NCB`, or the full program name), and `batch` (for example
+`2026-Batch-1`). `batch_name`, `batch number`, and their underscore variants are
+also accepted. Paste a Sheet link into `/admin/import` when using that method.
+Both normal shared links and **Publish to web** links are supported. To select a
+tab, append `?sheet=TabName` to the link.
 
 The import requires a batch for each new passer. For older master-Sheet rows
 with a blank batch, fill in the `batch` cell in the `passers` tab before the
@@ -133,6 +137,52 @@ student uploads proof. The dashboard and upload API will ask for this instead of
 choosing a batch automatically. On first use, the app appends the new `batch`
 headers to `passers`, `applications`, and `payments` without changing existing
 columns or data rows.
+
+## Excel/CSV passer import
+
+Open **Admin → Import Passers** (`/admin/import`). Choose **Excel / CSV file** to
+upload an `.xlsx` or `.csv` file directly, or choose **Google Sheet link** for
+the existing public-sheet workflow. The first worksheet/CSV is used. Required
+headers are `full name`, `email`, `program`, and `batch`; common name/program/
+batch aliases are accepted. Files are limited to 5 MB and 5,000 data rows.
+Duplicates and invalid rows are skipped and reported. This imports passers, not
+administrator accounts; administrator access remains a separate `admins` tab
+row with `role=admin`.
+
+## Optional status and tracking email
+
+Set these Vercel environment variables to enable student emails:
+
+- `EMAIL_API_URL`: an HTTPS endpoint operated by your email provider/relay.
+- `EMAIL_FROM`: the verified sender email address.
+- `EMAIL_API_KEY` (optional): bearer token required by the relay.
+
+The app sends an HTTP `POST` with `Content-Type: application/json` and this
+payload shape (the relay can adapt it to its provider):
+
+```json
+{
+  "from": "membership@example.com",
+  "to": "student@example.com",
+  "subject": "Your membership application needs corrections",
+  "text": "Plain-text message",
+  "html": "<p>HTML message</p>",
+  "event": "application.rejected",
+  "trackingNumber": "",
+  "trackingUrl": ""
+}
+```
+
+If `EMAIL_API_KEY` is present, the app also sends `Authorization: Bearer ...`.
+The endpoint must return a 2xx response for delivery to be recorded as `sent`.
+Do not put provider secrets in source control. Without these values, application
+and proof workflows still succeed, but no email is sent and the attempt is
+recorded as `skipped` in **Admin → Monitoring → Email & tracking notifications**.
+
+Administrators can enter a tracking number, status, and HTTPS tracking URL in
+each application card under **Tracking / courier details**. Saving sends a
+`tracking.updated` email when the relay is configured. This is manual tracking
+metadata, not an automatic courier/J&T integration or shipment export.
 
 ## Deploy (Vercel)
 Import the repository into Vercel and add the same environment variables under

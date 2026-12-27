@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Membership, Passer } from "@/lib/types";
 import {
@@ -18,6 +18,13 @@ export type RenewalBoardRow = {
   daysRemaining: number | null;
   previewValidUntil: string;
 };
+
+function createRenewalKey(passerId: string): string {
+  const random = typeof globalThis.crypto?.randomUUID === "function"
+    ? globalThis.crypto.randomUUID()
+    : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  return `manual-renewal:${passerId}:${random}`;
+}
 
 const statusLabels: Record<MembershipState, string> = {
   none: "No date",
@@ -38,23 +45,31 @@ const statusStyles: Record<MembershipState, string> = {
 export default function RenewalsBoard({ rows }: { rows: RenewalBoardRow[] }) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("all");
+  const [batchFilter, setBatchFilter] = useState("all");
   const [busyId, setBusyId] = useState<string | null>(null);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const router = useRouter();
+  const renewalKeys = useRef(new Map<string, string>());
 
+  const batchOptions = useMemo(
+    () => Array.from(new Set(rows.map((row) => row.passer.batch).filter(Boolean)))
+      .sort((a, b) => a.localeCompare(b, undefined, { numeric: true })),
+    [rows],
+  );
   const filteredRows = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
     return rows.filter((row) => {
       const matchesQuery =
         !normalizedQuery ||
-        [row.passer.full_name, row.passer.email, row.passer.program_code].some(
+        [row.passer.full_name, row.passer.email, row.passer.program_code, row.passer.batch].some(
           (value) => value.toLowerCase().includes(normalizedQuery),
         );
       const matchesFilter = filter === "all" || row.status === filter;
-      return matchesQuery && matchesFilter;
+      const matchesBatch = batchFilter === "all" || row.passer.batch === batchFilter;
+      return matchesQuery && matchesFilter && matchesBatch;
     });
-  }, [filter, query, rows]);
+  }, [batchFilter, filter, query, rows]);
 
   const counts = useMemo(
     () => ({
@@ -96,6 +111,11 @@ export default function RenewalsBoard({ rows }: { rows: RenewalBoardRow[] }) {
       return;
     }
 
+    let renewalKey = renewalKeys.current.get(row.passer.passer_id);
+    if (!renewalKey) {
+      renewalKey = createRenewalKey(row.passer.passer_id);
+      renewalKeys.current.set(row.passer.passer_id, renewalKey);
+    }
     setBusyId(row.passer.passer_id);
     try {
       const response = await apiFetch(
@@ -107,19 +127,24 @@ export default function RenewalsBoard({ rows }: { rows: RenewalBoardRow[] }) {
             website,
             periodMonths:
               row.membership?.renewal_period_months || DEFAULT_RENEWAL_MONTHS,
+            idempotencyKey: renewalKey,
           }),
         },
       );
       const data = (await response.json().catch(() => ({}))) as {
         error?: string;
         membership?: Membership;
+        duplicate?: boolean;
       };
       if (!response.ok) {
         throw new Error(data.error || "Renewal failed.");
       }
       if (!data.membership) throw new Error("Renewal failed.");
+      renewalKeys.current.delete(row.passer.passer_id);
       setMessage(
-        `${row.passer.full_name} renewed until ${formatMembershipDate(data.membership.valid_until)}.`,
+        data.duplicate
+          ? `${row.passer.full_name}'s renewal was already recorded; no duplicate extension was made.`
+          : `${row.passer.full_name} renewed until ${formatMembershipDate(data.membership.valid_until)}.`,
       );
       router.refresh();
     } catch (cause) {
@@ -142,7 +167,7 @@ export default function RenewalsBoard({ rows }: { rows: RenewalBoardRow[] }) {
         <input
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          placeholder="Search name, email, or program"
+          placeholder="Search name, email, program, or batch"
           className="w-full rounded-lg border bg-white px-4 py-2 outline-none focus:ring-2 focus:ring-sky-500"
         />
         <select
@@ -156,6 +181,15 @@ export default function RenewalsBoard({ rows }: { rows: RenewalBoardRow[] }) {
           <option value="active">Active</option>
           <option value="upcoming">Upcoming</option>
           <option value="none">No date</option>
+        </select>
+        <select
+          aria-label="Filter by batch"
+          value={batchFilter}
+          onChange={(event) => setBatchFilter(event.target.value)}
+          className="rounded-lg border bg-white px-4 py-2 outline-none focus:ring-2 focus:ring-sky-500"
+        >
+          <option value="all">All batches</option>
+          {batchOptions.map((batch) => <option key={batch} value={batch}>{batch}</option>)}
         </select>
       </div>
 

@@ -17,6 +17,7 @@ export default function ApplyForm({
   const [testimonial, setTestimonial] = useState(initialTestimonial);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
+  const [notificationStatus, setNotificationStatus] = useState<string>("");
   const [error, setError] = useState("");
   const router = useRouter();
 
@@ -39,10 +40,14 @@ export default function ApplyForm({
           website: String(formData.get("website") || ""),
         }),
       });
+      const data = (await response.json().catch(() => ({}))) as {
+        error?: string;
+        notificationStatus?: string;
+      };
       if (!response.ok) {
-        const data = await response.json().catch(() => ({}));
         throw new Error(data.error || (editing ? "Could not save changes." : "Failed to apply."));
       }
+      setNotificationStatus(data.notificationStatus || "");
       setDone(true);
       router.refresh();
     } catch (cause) {
@@ -56,13 +61,22 @@ export default function ApplyForm({
     return (
       <div className="rounded-xl bg-emerald-50 p-4 text-sm text-emerald-800" role="status">
         <p className="font-semibold">
-          {editing ? "Application changes saved." : "Application submitted."}
+          {editing ? "Testimonial saved." : "Application submitted."}
         </p>
         <p className="mt-1 leading-6">
           {editing
             ? "Your updated testimonial is now visible to the review team."
             : "Next, upload your proof of payment below."}
         </p>
+        {!editing && notificationStatus && (
+          <p className="mt-2 text-xs">
+            {notificationStatus === "sent"
+              ? "A confirmation email was sent."
+              : notificationStatus === "failed"
+                ? "The confirmation email could not be sent; your application is still saved."
+                : "Email notifications are not configured; your application is saved on this dashboard."}
+          </p>
+        )}
       </div>
     );
   }
@@ -87,7 +101,8 @@ export default function ApplyForm({
           className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 text-sm leading-6 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
         />
         <p className="mt-1 text-xs leading-5 text-slate-400">
-          You can update this before approval or after a rejection.
+          Only your testimonial can be edited here. You can update it before
+          approval or after a rejection.
         </p>
       </div>
       {surveyUrl && (
@@ -105,7 +120,7 @@ export default function ApplyForm({
         disabled={busy}
         className="btn-primary w-full rounded-xl px-5 py-3 text-sm font-medium disabled:opacity-50 sm:w-auto"
       >
-        {busy ? "Saving..." : editing ? "Save application changes" : "Apply for Membership"}
+        {busy ? "Saving..." : editing ? "Save testimonial" : "Apply for Membership"}
       </button>
     </form>
   );

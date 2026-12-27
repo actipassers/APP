@@ -1,4 +1,12 @@
-import type { Application, Payment } from "./types";
+import type {
+  Application,
+  CorrectionScope,
+  Payment,
+  Passer,
+  ReviewDecision,
+} from "./types";
+
+export type { CorrectionScope, ReviewDecision } from "./types";
 
 export type ApplicationWorkflowState =
   | "not_started"
@@ -6,6 +14,17 @@ export type ApplicationWorkflowState =
   | "awaiting_review"
   | "needs_resubmission"
   | "approved";
+
+/**
+ * The scope tells the student what needs to change. In particular, a proof
+ * correction must not mark the application itself as rejected.
+ */
+export const CORRECTION_SCOPES: CorrectionScope[] = [
+  "combined",
+  "proof",
+  "application",
+  "both",
+];
 
 export function paymentsForApplication(
   payments: Payment[],
@@ -16,6 +35,43 @@ export function paymentsForApplication(
   return payments.filter(
     (payment) => payment.application_id === applicationId,
   );
+}
+
+type PasserOwner = Pick<Passer, "passer_id" | "email">;
+
+/**
+ * Prefer the stable passer ID. Email is only a compatibility fallback for old
+ * application rows that predate passer_id; it must not override a different
+ * non-empty passer ID.
+ */
+export function ownsApplication(
+  application: Pick<Application, "passer_id" | "email">,
+  passer: PasserOwner,
+): boolean {
+  if (application.passer_id) return application.passer_id === passer.passer_id;
+  return application.email.trim().toLowerCase() === passer.email.trim().toLowerCase();
+}
+
+/** Audit rows have the same legacy-email fallback, without cross-user leakage. */
+export function ownsAuditRecord(
+  record: { passer_id?: string; email: string },
+  passer: PasserOwner,
+): boolean {
+  if (record.passer_id) return record.passer_id === passer.passer_id;
+  return record.email.trim().toLowerCase() === passer.email.trim().toLowerCase();
+}
+
+/**
+ * Choose a notification recipient without letting a stale email override a
+ * stable owner ID. An unresolved ID-owned record returns an empty recipient so
+ * the caller can skip delivery instead of emailing another person.
+ */
+export function notificationEmailForOwner(
+  record: { passer_id?: string; email: string },
+  passer: { email: string } | null,
+): string {
+  if (record.passer_id) return passer?.email.trim() || "";
+  return record.email.trim();
 }
 
 export function latestPaymentForApplication(
@@ -31,10 +87,17 @@ export function isApplicationApproved(
   payments: Payment[],
 ): boolean {
   if (!application) return false;
-  if (application.status.trim().toLowerCase() === "approved") return true;
-  return paymentsForApplication(payments, application.application_id).some(
-    (payment) => payment.status.trim().toLowerCase() === "approved",
-  );
+  const applicationStatus = application.status.trim().toLowerCase();
+  // A rejected application must never be shown as approved because of an old
+  // or inconsistent payment row. An explicit application approval is retained
+  // for backwards compatibility with existing Sheet records.
+  if (applicationStatus === "rejected") return false;
+  if (applicationStatus === "approved") return true;
+  // The latest payment fallback keeps old Sheet records usable. Looking at any
+  // historical approved payment could incorrectly approve a newer replacement.
+  const ownPayments = paymentsForApplication(payments, application.application_id);
+  const latest = ownPayments[ownPayments.length - 1];
+  return latest?.status.trim().toLowerCase() === "approved";
 }
 
 export function getApplicationWorkflowState(
@@ -46,28 +109,35 @@ export function getApplicationWorkflowState(
 
   const ownPayments = paymentsForApplication(payments, application.application_id);
   const latest = ownPayments[ownPayments.length - 1];
-  if (latest?.status.trim().toLowerCase() === "pending") {
-    return "awaiting_review";
-  }
-  if (
-    latest?.status.trim().toLowerCase() === "rejected" ||
-    application.status.trim().toLowerCase() === "rejected"
-  ) {
+  const applicationStatus = application.status.trim().toLowerCase();
+  const paymentStatus = latest?.status.trim().toLowerCase();
+
+  // Check rejection before pending status. This also handles an old record
+  // where an application was rejected while its proof row is still pending.
+  if (applicationStatus === "rejected" || paymentStatus === "rejected") {
     return "needs_resubmission";
   }
+  if (paymentStatus === "pending") return "awaiting_review";
   if (!latest) return "awaiting_proof";
   return "awaiting_review";
 }
 
 /**
  * Editing is allowed before review or after a rejection, but never while a
- * proof is pending or after any proof for the application has been approved.
+ * proof is pending or after the current proof has been approved. An explicitly
+ * approved application remains approved for legacy Sheet compatibility.
+ * Application-only corrections may still edit the testimonial while an old
+ * proof is pending; proof upload has the stricter check below.
  */
 export function canEditApplication(
   application: Application | null,
   payments: Payment[],
 ): boolean {
   if (!application || isApplicationApproved(application, payments)) return false;
+  // An application-only correction must remain editable while the existing
+  // proof is still under review. The proof itself stays locked; only the
+  // testimonial is changed until the administrator makes the next decision.
+  if (application.status.trim().toLowerCase() === "rejected") return true;
   const ownPayments = paymentsForApplication(payments, application.application_id);
   if (ownPayments.some((payment) => payment.status.trim().toLowerCase() === "pending")) {
     return false;
@@ -80,5 +150,58 @@ export function canUploadProof(
   application: Application | null,
   payments: Payment[],
 ): boolean {
-  return canEditApplication(application, payments);
+  if (!application || isApplicationApproved(application, payments)) return false;
+  // A rejected application must be corrected and resubmitted before a new
+  // proof can move it back to submitted. Otherwise an upload could bypass the
+  // requested testimonial/application correction entirely.
+  if (application.status.trim().toLowerCase() === "rejected") return false;
+  const ownPayments = paymentsForApplication(payments, application.application_id);
+  // A pending proof must be decided before a replacement can be uploaded.
+  if (ownPayments.some((payment) => payment.status.trim().toLowerCase() === "pending")) {
+    return false;
+  }
+  const latest = ownPayments[ownPayments.length - 1];
+  return !latest || latest.status.trim().toLowerCase() === "rejected";
+}
+
+/** Pure status transition shared by the Sheets review service and tests. */
+export function getReviewTransition(input: {
+  applicationStatus: string;
+  paymentStatus?: string;
+  decision: ReviewDecision;
+  scope: CorrectionScope;
+}): {
+  applicationStatus: string;
+  paymentStatus: string;
+  changesPayment: boolean;
+} {
+  const changesPayment = input.decision === "approved" || input.scope !== "application";
+  return {
+    applicationStatus: input.decision === "approved"
+      ? "approved"
+      : input.scope === "proof"
+        ? input.applicationStatus.trim().toLowerCase() === "rejected"
+          ? "rejected"
+          : "pending"
+        : "rejected",
+    paymentStatus: changesPayment
+      ? input.decision === "approved"
+        ? "approved"
+        : "rejected"
+      : input.paymentStatus || "",
+    changesPayment,
+  };
+}
+
+export function normalizeCorrectionScope(
+  value: unknown,
+  fallback: CorrectionScope = "proof",
+): CorrectionScope {
+  return CORRECTION_SCOPES.includes(value as CorrectionScope)
+    ? (value as CorrectionScope)
+    : fallback;
+}
+
+export function isProofOnlyCorrection(scope: CorrectionScope): boolean {
+  return scope === "proof";
 }

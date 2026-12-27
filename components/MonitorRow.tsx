@@ -26,10 +26,15 @@ export default function MonitorRow({ row }: { row: MonitorRowData }) {
     setBusy(true);
     setError("");
     try {
-      const response = await apiFetch(`/api/payments/${id}`, {
+      const response = await apiFetch(`/api/applications/${encodeURIComponent(row.application_id)}/review`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status, note }),
+        body: JSON.stringify({
+          decision: status,
+          scope: status === "approved" ? "combined" : "proof",
+          note,
+          paymentId: id,
+        }),
       });
       if (!response.ok) {
         const data = await response.json().catch(() => ({}));

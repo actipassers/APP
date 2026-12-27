@@ -40,6 +40,49 @@ const payment = (status, id = "PAY1", applicationId = "A1") => ({
   reviewed_by: "",
   reviewed_at: "",
 });
+const owner = { passer_id: "P1", email: "member@example.com" };
+
+assert.strictEqual(workflow.ownsApplication(application(), owner), true);
+assert.strictEqual(
+  workflow.ownsApplication({ ...application(), passer_id: "P2" }, owner),
+  false,
+  "a different passer ID must win over a duplicate email",
+);
+assert.strictEqual(
+  workflow.ownsApplication({ ...application(), passer_id: "" }, owner),
+  true,
+  "legacy rows without passer_id retain email fallback",
+);
+assert.strictEqual(
+  workflow.ownsAuditRecord({ passer_id: "P2", email: owner.email }, owner),
+  false,
+);
+assert.strictEqual(
+  workflow.ownsAuditRecord({ passer_id: "", email: owner.email }, owner),
+  true,
+);
+assert.strictEqual(
+  workflow.notificationEmailForOwner(
+    { passer_id: "P1", email: "stale@example.com" },
+    { email: "owner@example.com" },
+  ),
+  "owner@example.com",
+);
+assert.strictEqual(
+  workflow.notificationEmailForOwner(
+    { passer_id: "P2", email: "stale@example.com" },
+    null,
+  ),
+  "",
+  "an unresolved ID-owned record must not fall back to another email",
+);
+assert.strictEqual(
+  workflow.notificationEmailForOwner(
+    { passer_id: "", email: "legacy@example.com" },
+    null,
+  ),
+  "legacy@example.com",
+);
 
 assert.strictEqual(workflow.getApplicationWorkflowState(null, []), "not_started");
 assert.strictEqual(workflow.canEditApplication(null, []), false);
@@ -54,15 +97,49 @@ assert.strictEqual(workflow.getApplicationWorkflowState(draft, pending), "awaiti
 assert.strictEqual(workflow.canEditApplication(draft, pending), false);
 assert.strictEqual(workflow.canUploadProof(draft, pending), false);
 
+// Application-only feedback locks the pending proof for replacement, but the
+// student must still be able to correct the testimonial and resubmit it.
+const applicationCorrection = [payment("pending")];
+assert.strictEqual(
+  workflow.canEditApplication(application("rejected"), applicationCorrection),
+  true,
+);
+assert.strictEqual(
+  workflow.canUploadProof(application("rejected"), applicationCorrection),
+  false,
+);
+
 const rejected = [payment("rejected")];
 assert.strictEqual(workflow.getApplicationWorkflowState(draft, rejected), "needs_resubmission");
 assert.strictEqual(workflow.canEditApplication(draft, rejected), true);
 assert.strictEqual(workflow.canUploadProof(draft, rejected), true);
+assert.strictEqual(
+  workflow.canUploadProof(application("rejected"), rejected),
+  false,
+  "rejected applications must be resubmitted before proof replacement",
+);
+assert.strictEqual(
+  workflow.canUploadProof(application("pending"), rejected),
+  true,
+  "a resubmitted application can upload the replacement proof",
+);
 
 const approved = [payment("approved")];
 assert.strictEqual(workflow.getApplicationWorkflowState(draft, approved), "approved");
 assert.strictEqual(workflow.canEditApplication(draft, approved), false);
 assert.strictEqual(workflow.canUploadProof(draft, approved), false);
+
+// A rejected application cannot be hidden by an approved legacy payment row.
+assert.strictEqual(workflow.isApplicationApproved(application("rejected"), approved), false);
+assert.strictEqual(
+  workflow.getApplicationWorkflowState(application("rejected"), approved),
+  "needs_resubmission",
+);
+// A newer rejected replacement is not hidden by an older approved proof.
+assert.strictEqual(
+  workflow.getApplicationWorkflowState(draft, [payment("approved", "PAY1"), payment("rejected", "PAY2")]),
+  "needs_resubmission",
+);
 
 // An approved application remains approved even if an older proof was rejected.
 assert.strictEqual(

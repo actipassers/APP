@@ -1,7 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/session";
-import { readPublicSheet, addPassers } from "@/lib/google/sheets";
-import { PROGRAMS } from "@/lib/programs";
+import {
+  addPassers,
+  getPrograms,
+  readPublicSheet,
+} from "@/lib/google/sheets";
+import { readPasserFile } from "@/lib/excel";
+import {
+  mapPasserRecords,
+  tableToRecords,
+} from "@/lib/passers-import";
 import {
   isHoneypotTriggered,
   verifyCsrfRequest,
@@ -9,80 +17,106 @@ import {
 
 export const dynamic = "force-dynamic";
 
-function resolveProgram(value: string) {
-  const normalized = value.trim().toLowerCase();
-  return PROGRAMS.find(
-    (program) =>
-      program.code.toLowerCase() === normalized ||
-      program.display_name.toLowerCase() === normalized ||
-      program.heading_label.toLowerCase() === normalized,
-  );
-}
+const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
+const MAX_IMPORT_ROWS = 5000;
 
 export async function POST(request: NextRequest) {
   const session = await getSession();
-  if (session?.user?.role !== "admin") {
+  if (session?.user?.role !== "admin" || !session.user.email) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
   if (!verifyCsrfRequest(request)) {
     return NextResponse.json({ error: "Invalid CSRF token" }, { status: 403 });
   }
 
-  const body = (await request.json().catch(() => ({}))) || {};
-  if (isHoneypotTriggered(body.website)) {
-    return NextResponse.json({ error: "Invalid request" }, { status: 400 });
-  }
-  const url = typeof body.url === "string" ? body.url.trim() : "";
-  if (!url) {
-    return NextResponse.json({ error: "Missing sheet URL" }, { status: 400 });
-  }
-
   try {
-    const { rows } = await readPublicSheet(url);
-    const mapped = rows
-      .map((row) => {
-        const name = row["full name"] || row["name"] || row["full_name"] || "";
-        const email = (row.email || "").trim().toLowerCase();
-        const programValue =
-          row.program || row.program_code || row["program code"] || "";
-        const program = resolveProgram(programValue);
-        const batch = (
-          row.batch ||
-          row.batch_name ||
-          row["batch name"] ||
-          row.batch_number ||
-          row["batch number"] ||
-          ""
-        ).trim();
-        return {
-          full_name: name.trim(),
-          email,
-          program_code: program?.code || "",
-          batch,
-        };
-      })
-      .filter(
-        (item) =>
-          item.full_name &&
-          item.program_code &&
-          item.batch &&
-          /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(item.email),
-      );
+    const contentType = request.headers.get("content-type") || "";
+    let records: Record<string, unknown>[] = [];
+    let source: "file" | "google_sheet" = "google_sheet";
 
-    if (mapped.length === 0) {
+    if (contentType.includes("multipart/form-data")) {
+      const form = await request.formData();
+      if (isHoneypotTriggered(form.get("website"))) {
+        return NextResponse.json({ error: "Invalid request" }, { status: 400 });
+      }
+      const uploaded = form.get("file");
+      const sheetUrl = String(form.get("url") || "").trim();
+      if (uploaded && typeof uploaded !== "string") {
+        if (sheetUrl) {
+          return NextResponse.json(
+            { error: "Choose either a file or a Google Sheet link, not both." },
+            { status: 400 },
+          );
+        }
+        if (uploaded.size === 0 || uploaded.size > MAX_IMPORT_BYTES) {
+          return NextResponse.json(
+            { error: "The import file must be between 1 byte and 5 MB." },
+            { status: 400 },
+          );
+        }
+        const buffer = Buffer.from(await uploaded.arrayBuffer());
+        const values = await readPasserFile({
+          buffer,
+          fileName: uploaded.name,
+          mimeType: uploaded.type,
+        });
+        if (values.length > MAX_IMPORT_ROWS + 1) {
+          return NextResponse.json(
+            { error: `Import at most ${MAX_IMPORT_ROWS} data rows at a time.` },
+            { status: 400 },
+          );
+        }
+        records = tableToRecords(values);
+        source = "file";
+      } else if (sheetUrl) {
+        const sheet = await readPublicSheet(sheetUrl);
+        records = sheet.rows;
+      } else {
+        return NextResponse.json(
+          { error: "Choose an Excel/CSV file or paste a Google Sheet link." },
+          { status: 400 },
+        );
+      }
+    } else {
+      const body = (await request.json().catch(() => ({}))) || {};
+      if (isHoneypotTriggered(body.website)) {
+        return NextResponse.json({ error: "Invalid request" }, { status: 400 });
+      }
+      const url = typeof body.url === "string" ? body.url.trim() : "";
+      if (!url) {
+        return NextResponse.json({ error: "Missing sheet URL" }, { status: 400 });
+      }
+      const sheet = await readPublicSheet(url);
+      records = sheet.rows;
+    }
+
+    if (records.length > MAX_IMPORT_ROWS) {
+      return NextResponse.json(
+        { error: `Import at most ${MAX_IMPORT_ROWS} data rows at a time.` },
+        { status: 400 },
+      );
+    }
+    const programs = await getPrograms();
+    const mapped = mapPasserRecords(records, programs);
+    if (mapped.items.length === 0) {
       return NextResponse.json(
         {
           error:
             "No valid rows found. Use full name, email, program, and batch columns.",
+          errors: mapped.errors,
         },
         { status: 400 },
       );
     }
 
-    const result = await addPassers(mapped);
+    const result = await addPassers(mapped.items, {
+      validProgramCodes: programs.map((program) => program.code),
+    });
     return NextResponse.json({
       ...result,
-      skipped: result.skipped + (rows.length - mapped.length),
+      skipped: result.skipped + mapped.skipped,
+      errors: mapped.errors,
+      source,
     });
   } catch (error) {
     return NextResponse.json(

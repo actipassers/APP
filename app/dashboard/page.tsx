@@ -11,6 +11,7 @@ import {
 } from "@/lib/google/sheets";
 import StudentDashboard from "@/components/StudentDashboard";
 import SignOutButton from "@/components/SignOutButton";
+import { ownsApplication, ownsAuditRecord } from "@/lib/workflow";
 
 export const dynamic = "force-dynamic";
 
@@ -40,7 +41,7 @@ export default async function Dashboard() {
     getPrograms(),
     listApplications(),
     listPayments(),
-    getMembershipByPasserId(passer.passer_id),
+    getMembershipByPasserId(passer.passer_id, passer.email),
   ]);
   // The core dashboard remains usable if an optional audit tab is unavailable.
   const [activityLogs, renewalLogs] = await Promise.all([
@@ -49,25 +50,15 @@ export default async function Dashboard() {
   ]);
 
   const applications = allApplications
-    .filter((application) => application.email === passer.email)
+    .filter((application) => ownsApplication(application, passer))
     .sort((a, b) => b.applied_at.localeCompare(a.applied_at));
   const application = applications[0] || null;
   const applicationIds = new Set(applications.map((item) => item.application_id));
-  const payments = allPayments.filter(
-    (payment) =>
-      payment.email.toLowerCase() === passer.email.toLowerCase() ||
-      applicationIds.has(payment.application_id),
+  const payments = allPayments.filter((payment) =>
+    applicationIds.has(payment.application_id),
   );
-  const ownLogs = activityLogs.filter(
-    (log) =>
-      log.passer_id === passer.passer_id ||
-      log.email.toLowerCase() === passer.email.toLowerCase(),
-  );
-  const ownRenewalLogs = renewalLogs.filter(
-    (log) =>
-      log.passer_id === passer.passer_id ||
-      log.email.toLowerCase() === passer.email.toLowerCase(),
-  );
+  const ownLogs = activityLogs.filter((log) => ownsAuditRecord(log, passer));
+  const ownRenewalLogs = renewalLogs.filter((log) => ownsAuditRecord(log, passer));
   const program = programs.find((item) => item.code === passer.program_code);
 
   return (

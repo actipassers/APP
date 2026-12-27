@@ -24,6 +24,52 @@ const m = mod.exports;
 
 const now = new Date("2026-12-26T10:00:00Z"); // 18:00 in Asia/Manila
 
+// Membership lookup is passer-ID-first, with only a unique legacy email fallback.
+const membershipRows = [
+  { passer_id: "P1", email: "stale@example.com" },
+  { passer_id: "P2", email: "shared@example.com" },
+  { passer_id: "", email: "legacy@example.com" },
+];
+assert.strictEqual(
+  m.findMembershipForPasser(membershipRows, {
+    passer_id: "P1",
+    email: "shared@example.com",
+  }).passer_id,
+  "P1",
+  "a matching email must not override a different stable passer ID",
+);
+assert.strictEqual(
+  m.findMembershipForPasser(membershipRows, {
+    passer_id: "P_missing",
+    email: "shared@example.com",
+  }),
+  null,
+  "an ID-owned row must never be selected through an email fallback",
+);
+assert.strictEqual(
+  m.findMembershipForPasser(membershipRows, {
+    passer_id: "P_legacy",
+    email: "legacy@example.com",
+  }).passer_id,
+  "",
+);
+assert.strictEqual(
+  m.findMembershipForPasser(
+    [...membershipRows, { passer_id: "", email: "legacy@example.com" }],
+    { passer_id: "P_legacy", email: "legacy@example.com" },
+  ),
+  null,
+  "ambiguous legacy rows must not be assigned arbitrarily",
+);
+assert.strictEqual(
+  m.findMembershipForPasser(
+    [...membershipRows, { passer_id: "", email: "shared@example.com" }],
+    { passer_id: "P_missing", email: "shared@example.com" },
+  ),
+  null,
+  "an ID-owned email match makes a simultaneous legacy fallback ambiguous",
+);
+
 // Timezone uses the Philippines calendar date, not the server's UTC date.
 assert.strictEqual(
   m.todayInManila(new Date("2026-12-26T16:30:00Z")),
