@@ -7,7 +7,7 @@ import "./globals.css";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "APP — Membership & Passers Directory",
+  title: "ACTI Control Center — Membership Portal",
   description:
     "Official membership portal for program passers. Apply, pay, and access your digital ID.",
 };

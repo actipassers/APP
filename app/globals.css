@@ -9,6 +9,20 @@
 html,
 body {
   font-family: var(--font-poppins);
+  scroll-behavior: smooth;
+}
+
+::selection {
+  background: #99f6e4;
+  color: #134e4a;
+}
+
+/* Subtle texture for the public hero sections. */
+.bg-grid {
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.055) 1px, transparent 1px);
+  background-size: 36px 36px;
 }
 
 /* Keep Poppins consistent across native controls as well as the app UI. */

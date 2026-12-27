@@ -22,7 +22,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   return (
     <div className="min-h-screen flex flex-col md:flex-row">
       <aside className="md:w-60 bg-slate-900 text-white p-6 space-y-6 shrink-0">
-        <div className="font-bold text-lg">APP Admin</div>
+        <div className="font-bold text-lg">ACTI Admin</div>
         <nav className="space-y-1 text-sm flex flex-wrap md:block gap-2">
           {links.map((link) => (
             <Link
