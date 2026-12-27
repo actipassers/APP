@@ -1,20 +1,20 @@
-# APP — Membership + Passers Directory: Architecture Plan (v3)
+# APP — Membership + QR Profiles: Architecture Plan (v3)
 
 > **Primary site:** Next.js on Vercel. **Backend:** Google Sheets + Google Drive.
 > **Auth:** Google sign-in with the registered email. No Supabase replacement.
 > **Blogger is excluded:** no Blogger page creation, synchronization, migration,
-> or mirroring. The directory and profiles live in this app.
+> or mirroring. QR profiles live in this app; the public directory is removed.
 
 ## 1. Decisions
 - **Backend:** Google Sheets (data) + Google Drive (proof files).
 - **Login:** Google OAuth; only registered passer/admin emails get access.
 - **Import:** admin uploads `.xlsx`/`.csv` or pastes a published/shared Google Sheet link.
-- **Display:** integrated in-app at `/directory` and `/p/[qr_token]`.
+- **Display:** integrated in-app at `/p/[qr_token]`; there is no public directory route.
 - **Student editing:** testimonial only; the application PATCH API rejects all
   other editable fields.
-- **Public privacy:** directory and QR profiles show name, membership status,
-  and valid-from/valid-until dates; email and internal membership fields stay
-  hidden.
+- **Public privacy:** QR profiles show name, membership status, and
+  valid-from/valid-until dates; email and internal membership fields stay
+  hidden. The public directory route and its links are removed.
 - **Deploy:** Vercel auto-deploy on `git push`; no manual Blogger upload.
 
 ## 2. Master Sheet tabs
@@ -78,7 +78,6 @@ than guessing a destination; existing Drive files are not reorganized.
 | `/api/admin/pages/[pageId]` | Admin API | Update/publish or confirmed-delete a student page. |
 | `/login` | Passer/admin | Google sign-in. |
 | `/dashboard` | Passer | Apply/edit testimonial, upload proof, see membership status and validity dates. |
-| `/directory` | Public | Names with membership status/validity dates, grouped by program; no emails. |
 | `/p/[qr_token]` | Public | Public profile/certificate with QR and current membership validity. |
 | `/api/admin/renewals/[passerId]` | Admin API | Authorized server-side renewal action. |
 
@@ -132,7 +131,7 @@ than guessing a destination; existing Drive files are not reorganized.
 - Implemented: Google auth, Sheets/Drive helpers, Excel/CSV/Google Sheet import,
   applications, proofs, program branding, combined review/corrections, filtered
   XLSX export, manual tracking/status email relay, notification audit history,
-  monitoring, directory/QR profiles, renewal board/API, membership status on
+  monitoring, QR profiles, renewal board/API, membership status on
   dashboard/public profile, admin student page manager, page audit log,
   confirmed soft deletion, optional Membership Information password protection,
   CSRF checks, and honeypots.

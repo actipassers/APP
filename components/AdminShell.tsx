@@ -12,7 +12,6 @@ const links = [
   { href: "/admin/monitoring", label: "Monitoring", icon: "monitoring" },
   { href: "/admin/renewals", label: "Renewals", icon: "renewals" },
   { href: "/admin/pages", label: "Student Pages", icon: "pages" },
-  { href: "/directory", label: "Directory", icon: "directory" },
 ] as const;
 
 type IconName = (typeof links)[number]["icon"];
@@ -23,7 +22,6 @@ const iconPaths: Record<IconName, string[]> = {
   monitoring: ["M4 19V5", "M4 19h16", "m7 15 4-5 3 3 5-7"],
   renewals: ["M20 11a8 8 0 1 0-2.3 5.7", "M20 4v7h-7"],
   pages: ["M6 3h9l4 4v14H6z", "M14 3v5h5", "M9 13h7", "M9 17h7"],
-  directory: ["M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2", "M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z", "M22 21v-2a4 4 0 0 0-3-3.87", "M16 3.13a4 4 0 0 1 0 7.75"],
 };
 
 function NavIcon({ name }: { name: IconName }) {

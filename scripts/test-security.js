@@ -4,6 +4,24 @@ const fs = require("fs");
 const path = require("path");
 const ts = require("typescript");
 
+// The public directory was removed; QR profiles remain the only public listing.
+assert.strictEqual(
+  fs.existsSync(path.join(__dirname, "..", "app", "directory", "page.tsx")),
+  false,
+  "the public directory route must remain removed",
+);
+for (const relativePath of [
+  "components/AdminShell.tsx",
+  "components/StudentDashboard.tsx",
+]) {
+  const source = fs.readFileSync(path.join(__dirname, "..", relativePath), "utf8");
+  assert.doesNotMatch(
+    source,
+    /["']\/directory["']/,
+    `${relativePath} must not link to the removed directory`,
+  );
+}
+
 function loadTs(relativePath, stubs = {}) {
   const source = fs.readFileSync(path.join(__dirname, "..", relativePath), "utf8");
   const compiled = ts.transpileModule(source, {

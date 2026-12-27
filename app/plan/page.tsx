@@ -48,7 +48,6 @@ const featureCards = [
     color: "text-slate-700",
     border: "border-t-slate-600",
     lines: [
-      "Passers directory",
       "Student profile + QR",
       "Stable /p/[qr_token] URLs",
     ],
@@ -120,7 +119,7 @@ export default function PlanPage() {
             ARCHITECTURE PLAN
           </span>
           <h1 className="mt-4 text-3xl font-bold tracking-tight text-slate-900 md:text-4xl">
-            APP — Membership + Passers Directory
+            APP — Membership & QR Profiles
           </h1>
           <p className="mt-3 text-slate-500">
             Own Next.js/Vercel site • Google Sheets + Drive • 26 December 2026

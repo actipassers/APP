@@ -22,7 +22,6 @@ async function revalidateStudentPage(page: StudentPage) {
   revalidatePath("/admin/pages");
   revalidatePath(`/admin/pages/${page.page_id}/edit`);
   revalidatePath(`/admin/pages/${page.page_id}/preview`);
-  revalidatePath("/directory");
   if (passer) revalidatePath(`/p/${passer.qr_token}`);
 }
 

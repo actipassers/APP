@@ -36,7 +36,6 @@ export async function PATCH(
       session.user.email,
       reason || "Admin name correction",
     );
-    revalidatePath("/directory");
     revalidatePath("/admin/monitoring");
     revalidatePath("/admin/pages");
     revalidatePath("/dashboard");

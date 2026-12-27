@@ -92,7 +92,6 @@ export async function POST(
     revalidatePath("/dashboard");
     revalidatePath("/admin/monitoring");
     revalidatePath("/admin/renewals");
-    revalidatePath("/directory");
     if (result.passer) revalidatePath(`/p/${result.passer.qr_token}`);
     return NextResponse.json({
       application: result.application,

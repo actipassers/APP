@@ -1,4 +1,4 @@
-# APP — Membership & Passers Directory
+# APP — Membership & QR Profiles
 
 A Next.js app (deployed on Vercel) that lets program **passers** sign in, apply
 for membership, upload proof of payment, and access a public profile with a QR
@@ -34,7 +34,6 @@ reference.
 - `/login` — Google sign-in (passers + admins)
 - `/dashboard` — member: apply/edit testimonial, upload or replace proof, review feedback,
   document history, validity, and renewal/activity history
-- `/directory` — public passers directory (grouped by program)
 - `/p/[token]` — QR public profile with full name, program code, photo,
   validity summary, and Member Profile / Membership Information tabs. The
   public payload omits email, page title, LMS URL, and internal page IDs;
@@ -58,7 +57,6 @@ reference.
 ## Tests
 - `npm run test:membership` — renewal date, timezone, and 24-month rules
 - `npm run test:security` — password hashing, access tokens, and public payload redaction
-- `npm run test:directory` — public directory membership summaries and email redaction
 - `npm run test:proof-upload` — proof signatures, safe filenames, and nested Drive paths
 - `npm run test:wif` — mocked Vercel OIDC → Google STS → service-account token exchange
 - `npm run test:workflow` — application edit/resubmit/review states and document authorization
@@ -75,9 +73,8 @@ reference.
   renews membership once. Proof-only corrections leave the application pending/
   active; application-only corrections can leave a pending proof under review,
   while combined corrections require both to be replaced.
-- `/directory` is public and shows each name with membership status and
-  valid-from/valid-until dates. Emails, passer status, batches, and internal
-  membership records are not rendered.
+- The public `/directory` route and its navigation links have been removed.
+  Public profile access is through the stable `/p/[token]` QR URLs only.
 - Student editing is limited to the testimonial; the PATCH API rejects attempts
   to change ownership, status, program, batch, payment, or other fields.
 - QR profiles show name, membership status, `valid_from`, and `valid_until`,

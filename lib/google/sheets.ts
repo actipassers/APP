@@ -1357,7 +1357,7 @@ function programRow(program: Program): string[] {
 }
 
 export async function getPrograms(): Promise<Program[]> {
-  // Reads must be side-effect-free: public directory/profile pages call this
+  // Reads must be side-effect-free: public profile pages call this
   // function and must never append seed rows or race to duplicate them.
   const byCode = new Map<string, Program>();
   for (const program of (await readTab(TABS.programs)).map(toProgram)) {

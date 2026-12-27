@@ -104,9 +104,6 @@ export default function StudentDashboard({
             <Link href="/dashboard" className="rounded-lg bg-teal-50 px-3 py-2 font-medium text-teal-800">
               My membership
             </Link>
-            <Link href="/directory" className="rounded-lg px-3 py-2 font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900">
-              Directory
-            </Link>
             <SignOutButton className="rounded-lg px-3 py-2 font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-900" />
           </nav>
         </div>
