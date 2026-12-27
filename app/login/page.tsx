@@ -89,7 +89,7 @@ export default async function Login({
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -bottom-40 -right-32 h-[30rem] w-[30rem] rounded-full bg-sky-200/25 blur-3xl"
+        className="pointer-events-none absolute -bottom-40 -right-32 h-[30rem] w-[30rem] rounded-full bg-teal-100/20 blur-3xl"
       />
 
       <div className="relative mx-auto flex min-h-[calc(100vh-3rem)] max-w-6xl items-center">
@@ -139,7 +139,7 @@ export default async function Login({
             </div>
           </div>
 
-          <div className="login-form-panel relative bg-white/95 p-6 sm:p-10 lg:p-12">
+          <div className="login-form-panel relative bg-white p-6 sm:p-10 lg:p-12">
             <div aria-hidden="true" className="login-form-gloss absolute inset-0" />
             <div className="relative z-10 mx-auto flex min-h-full max-w-md flex-col">
               <div className="flex items-center justify-between gap-4">

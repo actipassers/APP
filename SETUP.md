@@ -139,7 +139,7 @@ master-Sheet writes or Drive uploads.
   records or protected page fields in the browser's client/RSC payload.
 
 ## Add passers
-Open **Membership → Passers → Import Passers** to upload an `.xlsx`/`.csv`
+Open **Membership → Import Passers** to upload an `.xlsx`/`.csv`
 file directly, or use the direct `/admin/import` compatibility route. You can also create a
 **publicly viewable** Google Sheet with columns `full name`, `email`, `program` (a code such
 as `NCB`, or the full program name), and `batch` (for example
@@ -157,7 +157,7 @@ columns or data rows.
 
 ## Excel/CSV passer import
 
-Open **Membership → Passers → Import Passers**, or the direct `/admin/import`
+Open **Membership → Import Passers**, or the direct `/admin/import`
 compatibility route. Choose **Excel / CSV file** to
 upload an `.xlsx` or `.csv` file directly, or choose **Google Sheet link** for
 the existing public-sheet workflow. The first worksheet/CSV is used. Required

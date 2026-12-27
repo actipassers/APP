@@ -4,6 +4,22 @@ const fs = require("fs");
 const path = require("path");
 const ts = require("typescript");
 
+require.extensions[".ts"] = (module, filename) => {
+  const source = fs.readFileSync(filename, "utf8");
+  const compiled = ts.transpileModule(source, {
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      target: ts.ScriptTarget.ES2020,
+      esModuleInterop: true,
+    },
+    fileName: filename,
+  }).outputText;
+  module._compile(compiled, filename);
+};
+
+const { buildMembershipOverview } = require("../lib/membership-overview.ts");
+const demo = require("../lib/demo-data.ts");
+
 const source = fs.readFileSync(
   path.join(__dirname, "../lib/membership.ts"),
   "utf8",
@@ -189,4 +205,45 @@ assert.strictEqual(
 );
 assert.strictEqual(m.getMembershipInfo(null, now).state, "none");
 
-console.log("membership date tests: all passed");
+// Membership overview uses the same validity rules and groups active members
+// by program and batch without changing any source records.
+const expiringMembership = {
+  ...demo.DEMO_MEMBERSHIPS[0],
+  membership_id: "TEST_EXPIRING",
+  passer_id: "DEMO_P001",
+  email: "student-one@example.invalid",
+  valid_from: "2026-01-01",
+  valid_until: "2027-01-15",
+};
+const overview = buildMembershipOverview({
+  applications: demo.DEMO_APPLICATIONS,
+  payments: demo.DEMO_PAYMENTS,
+  passers: demo.DEMO_PASSERS,
+  memberships: [...demo.DEMO_MEMBERSHIPS, expiringMembership],
+  programs: demo.DEMO_PROGRAMS,
+  now: demo.DEMO_REFERENCE_DATE,
+});
+assert.strictEqual(overview.pendingApplications, 2);
+assert.strictEqual(overview.totalPassers, 4);
+assert.strictEqual(overview.activeMembers, 2);
+assert.strictEqual(overview.expiringMembers, 1);
+assert.strictEqual(overview.expiredMembers, 1);
+assert.deepStrictEqual(
+  overview.groups.map((group) => [group.code, group.active, group.total]),
+  [["DEMO", 2, 2], ["DEMO2", 0, 2]],
+);
+assert.deepStrictEqual(
+  overview.groups[0].batches.map((batch) => [
+    batch.batch,
+    batch.active,
+    batch.expiring,
+    batch.expired,
+    batch.total,
+  ]),
+  [
+    ["Sample Batch 01", 1, 1, 0, 1],
+    ["Sample Batch 02", 1, 0, 0, 1],
+  ],
+);
+
+console.log("membership date and overview tests: all passed");

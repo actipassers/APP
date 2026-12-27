@@ -252,7 +252,7 @@ export default function MonitoringBoard({
               )}
             </div>
           ) : (
-            <div className="grid gap-4 xl:grid-cols-2">
+            <div className="grid gap-4">
               {filteredRows.map((row) => (
                 <MonitorCard
                   key={row.application_id}
@@ -446,7 +446,7 @@ function MonitorCard({
         </div>
       </div>
 
-      <dl className="mt-4 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+      <dl className="mt-4 grid gap-2 text-sm sm:grid-cols-2 xl:grid-cols-4">
         <Detail label="Program" value={row.program_code} />
         <Detail label="Batch" value={row.batch || "Not assigned"} />
         <Detail label="Applied" value={formatTimestamp(row.applied_at, "Not recorded")} />
@@ -622,9 +622,9 @@ function MonitorCard({
 
 function Detail({ label, value }: { label: string; value: string }) {
   return (
-    <div className="min-w-0">
-      <dt className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">{label}</dt>
-      <dd className="mt-1 break-words text-xs font-medium text-slate-700">{value}</dd>
+    <div className="flex min-w-0 items-baseline gap-2">
+      <dt className="shrink-0 text-[10px] font-semibold uppercase tracking-wide text-slate-400">{label}</dt>
+      <dd className="break-words text-xs font-medium text-slate-700">{value}</dd>
     </div>
   );
 }
@@ -643,21 +643,21 @@ function SummaryCard({
   onClick: () => void;
 }) {
   const styles = {
-    slate: "bg-slate-50 text-slate-700 ring-slate-200",
-    sky: "bg-sky-50 text-sky-700 ring-sky-200",
-    amber: "bg-amber-50 text-amber-700 ring-amber-200",
-    red: "bg-red-50 text-red-700 ring-red-200",
-    green: "bg-emerald-50 text-emerald-700 ring-emerald-200",
+    slate: "text-slate-700",
+    sky: "text-teal-700",
+    amber: "text-amber-700",
+    red: "text-red-700",
+    green: "text-teal-700",
   };
   return (
     <button
       type="button"
       aria-pressed={active}
       onClick={onClick}
-      className={`rounded-2xl p-4 text-left ring-1 ring-inset transition hover:-translate-y-0.5 hover:shadow-sm ${styles[tone]} ${active ? "ring-2 ring-[#0e90a2]" : ""}`}
+      className={`rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-sm ${active ? "border-teal-400 ring-2 ring-teal-100" : ""}`}
     >
-      <div className="text-xl font-semibold">{value}</div>
-      <div className="mt-1 text-xs font-medium leading-4">{label}</div>
+      <div className={`text-xl font-semibold ${styles[tone]}`}>{value}</div>
+      <div className="mt-1 text-xs font-medium leading-4 text-slate-500">{label}</div>
     </button>
   );
 }

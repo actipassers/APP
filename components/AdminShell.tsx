@@ -77,6 +77,11 @@ export default function AdminShell({
           (link) =>
             pathname === link.href || pathname.startsWith(`${link.href}/`),
         )?.label || "Administration";
+  const isMembershipArea =
+    pathname === "/admin/monitoring" ||
+    pathname.startsWith("/admin/monitoring/") ||
+    pathname === "/admin/import" ||
+    pathname.startsWith("/admin/import/");
 
   useEffect(() => {
     setOpen(false);
@@ -149,7 +154,7 @@ export default function AdminShell({
   );
 
   return (
-    <div className="min-h-screen bg-[#f1f5f9] md:flex">
+    <div className={`min-h-screen md:flex ${isMembershipArea ? "bg-[#f3f7f7]" : "bg-[#f1f5f9]"}`}>
       {open && (
         <button
           type="button"

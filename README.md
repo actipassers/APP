@@ -43,7 +43,7 @@ reference.
   when one is configured.
 - `/admin/import` — compatibility route for an `.xlsx`/`.csv` passer file or a
   public Google Sheet link (maximum 5 MB / 5,000 rows); the same form is embedded
-  in Membership → Passers → Import Passers
+  in the separate Membership → Import Passers tab
 - `/admin/programs` — edit per-program bank account + fee
 - `/admin/settings` — admin-only session-policy information
 - `/admin/monitoring` — Membership with Applications, Passers, and Activity log

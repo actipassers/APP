@@ -3,11 +3,13 @@ import { getSession } from "@/lib/session";
 import {
   listActivityLogs,
   listApplications,
+  listMemberships,
   listPayments,
   listPassers,
   getPrograms,
 } from "@/lib/google/sheets";
 import MembershipWorkspace from "@/components/MembershipWorkspace";
+import { buildMembershipOverview } from "@/lib/membership-overview";
 import {
   buildMonitorRows,
   type MonitorRowData,
@@ -20,11 +22,12 @@ export default async function Monitoring() {
   if (!session?.user?.email) redirect("/login");
   if (session.user.role !== "admin") redirect("/dashboard");
 
-  const [applications, payments, passers, programs] = await Promise.all([
+  const [applications, payments, passers, programs, memberships] = await Promise.all([
     listApplications(),
     listPayments(),
     listPassers(),
     getPrograms(),
+    listMemberships(),
   ]);
   const logs = await listActivityLogs(200).catch(() => []);
 
@@ -33,6 +36,13 @@ export default async function Monitoring() {
     payments,
     passers,
   );
+  const overview = buildMembershipOverview({
+    applications,
+    payments,
+    passers,
+    memberships,
+    programs,
+  });
 
   return (
     <div className="mx-auto max-w-7xl space-y-6">
@@ -50,6 +60,7 @@ export default async function Monitoring() {
         logs={logs}
         passers={passers}
         programs={programs}
+        overview={overview}
       />
     </div>
   );

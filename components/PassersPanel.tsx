@@ -1,24 +1,10 @@
 import type { Passer } from "@/lib/types";
 import { formatTimestamp } from "@/lib/format";
-import ImportPage from "./ImportPage";
 import PasserNameCorrection from "./PasserNameCorrection";
 
 export default function PassersPanel({ passers }: { passers: Passer[] }) {
   return (
     <div className="space-y-6">
-      <details id="passer-import" open className="rounded-2xl border bg-white p-4 shadow-sm sm:p-5">
-        <summary className="cursor-pointer text-sm font-semibold text-slate-800">
-          Import Passers
-          <span className="ml-2 font-normal text-slate-500">Excel, CSV, or a public Sheet</span>
-        </summary>
-        <p className="mt-1 text-sm text-slate-500">
-          Add students to the membership list without leaving Membership.
-        </p>
-        <div className="mt-4 border-t border-slate-200 pt-4">
-          <ImportPage embedded />
-        </div>
-      </details>
-
       <section className="rounded-2xl border bg-white p-4 shadow-sm sm:p-5" aria-labelledby="passer-directory-heading">
         <div className="flex flex-wrap items-end justify-between gap-2">
           <div>
@@ -26,7 +12,7 @@ export default function PassersPanel({ passers }: { passers: Passer[] }) {
               Passer directory
             </h2>
             <p className="mt-1 text-sm text-slate-500">
-              Student records used by membership applications and profiles.
+              View existing student records here. Use the separate Import Passers tab to add students.
             </p>
           </div>
           <span className="text-xs text-slate-400">
@@ -37,7 +23,7 @@ export default function PassersPanel({ passers }: { passers: Passer[] }) {
           <div className="mt-4 rounded-xl border border-dashed bg-slate-50 p-6 text-center">
             <p className="text-sm font-semibold text-slate-700">No passers yet</p>
             <p className="mt-1 text-sm text-slate-500">
-              Open Import Passers above to add the first student record.
+              Open the Import Passers tab to add the first student record.
             </p>
           </div>
         ) : (

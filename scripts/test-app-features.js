@@ -115,7 +115,8 @@ function testMembershipUi() {
   assert.doesNotMatch(read("app/admin/settings/page.tsx"), /FontSizeControl|font size/i);
   assert.doesNotMatch(read("app/globals.css"), /data-font-size/);
   assert.match(read("app/admin/monitoring/page.tsx"), /<MembershipWorkspace/);
-  assert.match(read("components/PassersPanel.tsx"), /<ImportPage embedded \/>/);
+  assert.match(read("components/MembershipWorkspace.tsx"), /<ImportPage embedded \/>/);
+  assert.doesNotMatch(read("components/PassersPanel.tsx"), /<ImportPage/);
   assert.match(read("components/AdminShell.tsx"), /label: "Membership"/);
   assert.match(read("components/AdminShell.tsx"), /label: "Tracking & Email"/);
   assert.doesNotMatch(read("components/AdminShell.tsx"), /label: "Import Passers"/);
