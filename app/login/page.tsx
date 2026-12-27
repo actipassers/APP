@@ -21,6 +21,32 @@ const features = [
   },
 ];
 
+function LockIllustration() {
+  return (
+    <div className="relative mx-auto grid h-56 w-56 place-items-center" aria-hidden="true">
+      <div className="absolute inset-0 rounded-full border border-white/10" />
+      <div className="absolute inset-6 rounded-full border border-white/10" />
+      <div className="absolute inset-12 rounded-full border border-white/10" />
+      <div className="relative grid h-28 w-28 place-items-center rounded-[2rem] border border-white/15 bg-white/10 shadow-2xl shadow-teal-950/20">
+        <svg
+          viewBox="0 0 64 64"
+          fill="none"
+          className="h-16 w-16 text-teal-100"
+          stroke="currentColor"
+          strokeWidth="3"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <rect x="14" y="28" width="36" height="27" rx="7" fill="currentColor" fillOpacity="0.16" />
+          <path d="M22 28v-7a10 10 0 0 1 20 0v7" />
+          <path d="M32 38v7" />
+          <circle cx="32" cy="37" r="2" fill="currentColor" stroke="none" />
+        </svg>
+      </div>
+    </div>
+  );
+}
+
 export default async function Login({
   searchParams,
 }: {
@@ -35,128 +61,140 @@ export default async function Login({
     searchParams.error === "AccessDenied" ||
     searchParams.error === "NotRegistered"
       ? "This Google account is not registered as a passer or admin. Ask your administrator to add your email first."
-      : searchParams.error
-        ? "We could not complete sign-in. Please try again."
-        : "";
+      : searchParams.error === "OAuthCallback" ||
+        searchParams.error === "OAuthSignin"
+        ? "We could not complete Google sign-in. Please try again or contact your administrator."
+        : searchParams.error
+          ? "We could not complete sign-in. Please try again."
+          : "";
 
   return (
-    <main className="relative min-h-screen overflow-hidden bg-[#f3f7f7] text-slate-800">
+    <main className="relative min-h-screen overflow-hidden bg-[#073f46] px-4 py-6 text-white sm:px-6 lg:px-8">
+      <div aria-hidden="true" className="absolute inset-0 bg-grid opacity-30" />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -right-32 -top-32 h-96 w-96 rounded-full bg-teal-200/30 blur-3xl"
+        className="pointer-events-none absolute -left-40 -top-40 h-96 w-96 rounded-full border border-white/10"
       />
-      <div className="relative mx-auto flex min-h-screen max-w-7xl flex-col px-5 py-6 sm:px-8 lg:px-10">
-        <header className="flex flex-wrap items-center justify-between gap-3">
-          <Brand />
-          <Link
-            href="/"
-            className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-slate-500 transition hover:bg-white hover:text-teal-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
-          >
-            Back to home
-            <span aria-hidden="true">↗</span>
-          </Link>
-        </header>
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -bottom-52 -right-32 h-[30rem] w-[30rem] rounded-full border border-white/10"
+      />
 
-        <div className="grid flex-1 items-center gap-6 py-8 lg:grid-cols-[1.05fr_0.95fr] lg:gap-10 lg:py-12">
-          <section className="relative order-2 overflow-hidden rounded-[2rem] bg-[#0d5961] px-7 py-10 text-white shadow-2xl shadow-teal-950/10 sm:px-10 lg:order-1 lg:px-12 lg:py-14">
-            <div aria-hidden="true" className="absolute inset-0 bg-grid opacity-40" />
-            <div
-              aria-hidden="true"
-              className="absolute -bottom-24 -right-20 h-72 w-72 rounded-full border border-white/10"
-            />
-            <div
-              aria-hidden="true"
-              className="absolute -bottom-10 -right-6 h-44 w-44 rounded-full border border-white/10"
-            />
-            <div className="relative z-10 max-w-xl">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-teal-100/80">
+      <div className="relative mx-auto flex min-h-[calc(100vh-3rem)] max-w-6xl items-center">
+        <section className="grid w-full overflow-hidden rounded-[2rem] border border-white/20 bg-[#0d5961] shadow-2xl shadow-teal-950/30 lg:grid-cols-[0.92fr_1.08fr]">
+          <div className="relative hidden flex-col overflow-hidden border-r border-white/10 bg-[#083f47] p-10 lg:flex">
+            <div className="relative z-10">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-teal-100/70">
                 ACTI Control Center
               </p>
-              <h1 className="mt-6 text-4xl font-bold leading-[1.08] tracking-[-0.045em] sm:text-5xl lg:text-6xl">
+            </div>
+            <div className="relative z-10 my-auto py-10">
+              <LockIllustration />
+              <p className="mt-8 text-[11px] font-semibold uppercase tracking-[0.24em] text-teal-200/80">
+                Secure access
+              </p>
+              <h1 className="mt-4 max-w-sm text-4xl font-bold leading-[1.08] tracking-[-0.045em] text-white">
                 Your membership,
                 <span className="mt-2 block text-teal-200">in one secure place.</span>
               </h1>
-              <p className="mt-6 max-w-lg text-base leading-7 text-teal-50/75">
-                Apply for membership, manage your proof of payment, and track
-                your certificate and membership ID—all from one place.
+              <p className="mt-5 max-w-sm text-sm leading-6 text-teal-50/70">
+                Apply for membership, upload your proof securely, and keep your
+                certificate and membership ID in one place.
               </p>
-
-              <div className="mt-10 space-y-5">
+              <ul className="mt-6 space-y-3">
                 {features.map((feature, index) => (
-                  <div key={feature.title} className="flex items-start gap-4">
-                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-white/20 bg-white/10 text-xs font-semibold text-teal-100">
-                      {String(index + 1).padStart(2, "0")}
+                  <li key={feature.title} className="flex items-start gap-3">
+                    <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full border border-white/15 bg-white/10 text-[10px] font-semibold text-teal-100">
+                      {index + 1}
                     </span>
                     <div>
-                      <p className="text-sm font-semibold text-white">{feature.title}</p>
-                      <p className="mt-1 text-sm leading-6 text-teal-50/60">
+                      <p className="text-xs font-semibold text-white">{feature.title}</p>
+                      <p className="mt-0.5 text-[11px] leading-5 text-teal-50/60">
                         {feature.description}
                       </p>
                     </div>
-                  </div>
+                  </li>
                 ))}
+              </ul>
+            </div>
+            <div className="relative z-10 flex items-center justify-between border-t border-white/10 pt-5 text-[11px] text-teal-100/60">
+              <span>ACTI Membership Portal</span>
+              <span className="inline-flex items-center gap-2">
+                <span className="h-2 w-2 rounded-full bg-emerald-300" />
+                System protected
+              </span>
+            </div>
+          </div>
+
+          <div className="p-6 sm:p-10 lg:p-12">
+            <div className="mx-auto flex min-h-full max-w-md flex-col">
+              <div className="flex items-center justify-between gap-4">
+                <Brand inverse />
+                <Link
+                  href="/"
+                  className="rounded-lg px-2 py-1 text-xs font-medium text-teal-100/70 transition hover:bg-white/10 hover:text-white"
+                >
+                  Back to home
+                </Link>
+              </div>
+
+              <div className="my-auto py-10">
+                <div className="inline-flex items-center gap-2 rounded-full border border-teal-200/20 bg-white/10 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-teal-100">
+                  <span className="h-1.5 w-1.5 rounded-full bg-teal-200" />
+                  Secure member access
+                </div>
+                <h2 className="mt-6 text-3xl font-bold tracking-[-0.04em] text-white sm:text-4xl">
+                  Welcome back
+                </h2>
+                <p className="mt-3 text-sm leading-6 text-teal-50/70">
+                  Sign in with the Google account registered to your membership.
+                </p>
+
+                {error && (
+                  <div
+                    role="alert"
+                    className="mt-6 rounded-xl border border-red-200/30 bg-red-950/20 px-4 py-3 text-sm leading-6 text-red-100"
+                  >
+                    {error}
+                  </div>
+                )}
+
+                <div className="mt-8">
+                  <SignInButton />
+                </div>
+
+                <div className="mt-6 flex items-start gap-3 rounded-xl border border-white/10 bg-white/5 px-4 py-3">
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 24 24"
+                    className="mt-0.5 h-4 w-4 shrink-0 text-teal-200"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                  >
+                    <rect x="5" y="10" width="14" height="10" rx="2" />
+                    <path d="M8 10V7a4 4 0 0 1 8 0v3" />
+                  </svg>
+                  <p className="text-xs leading-5 text-teal-100/60">
+                    Your Google account is used only to verify your membership and role.
+                  </p>
+                </div>
+              </div>
+
+              <div className="border-t border-white/10 pt-5">
+                <p className="text-sm font-semibold text-white">Don&apos;t have access yet?</p>
+                <p className="mt-1 text-xs leading-5 text-teal-100/60">
+                  Ask your program administrator to register your email first.
+                </p>
               </div>
             </div>
-          </section>
+          </div>
+        </section>
+      </div>
 
-          <section className="order-1 w-full max-w-md justify-self-center rounded-[2rem] border border-white/80 bg-white p-7 shadow-xl shadow-slate-900/5 sm:p-9 lg:order-2 lg:justify-self-end">
-            <div className="inline-flex items-center gap-2 rounded-full bg-teal-50 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-teal-800">
-              <span className="h-1.5 w-1.5 rounded-full bg-teal-600" />
-              Secure member access
-            </div>
-            <h2 className="mt-6 text-3xl font-bold tracking-[-0.04em] text-slate-900">
-              Welcome back
-            </h2>
-            <p className="mt-3 text-sm leading-6 text-slate-500">
-              Sign in with the Google account registered to your membership.
-            </p>
-
-            {error && (
-              <div
-                role="alert"
-                className="mt-6 rounded-xl border border-red-100 bg-red-50 px-4 py-3 text-sm leading-6 text-red-700"
-              >
-                {error}
-              </div>
-            )}
-
-            <div className="mt-8">
-              <SignInButton />
-            </div>
-
-            <div className="mt-6 flex items-start gap-3 rounded-xl bg-slate-50 px-4 py-3">
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 24 24"
-                className="mt-0.5 h-4 w-4 shrink-0 text-teal-700"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.8"
-              >
-                <rect x="5" y="10" width="14" height="10" rx="2" />
-                <path d="M8 10V7a4 4 0 0 1 8 0v3" strokeLinecap="round" />
-              </svg>
-              <p className="text-xs leading-5 text-slate-500">
-                Your Google account is used only to verify your membership and
-                role.
-              </p>
-            </div>
-
-            <div className="mt-8 border-t border-slate-100 pt-6">
-              <p className="text-sm font-semibold text-slate-700">
-                Don&apos;t have access yet?
-              </p>
-              <p className="mt-2 text-sm leading-6 text-slate-500">
-                Ask your program administrator to register your email first.
-              </p>
-            </div>
-          </section>
-        </div>
-
-        <footer className="flex flex-col gap-2 border-t border-slate-200/70 pt-5 text-xs text-slate-400 sm:flex-row sm:items-center sm:justify-between">
-          <span>ACTI Control Center · Membership Portal</span>
-          <span>Registered passers and administrators only</span>
-        </footer>
+      <div className="relative mx-auto mt-5 flex max-w-6xl flex-wrap items-center justify-between gap-2 text-[11px] text-teal-100/50">
+        <span>ACTI Control Center · Membership Portal</span>
+        <span>Registered passers and administrators only</span>
       </div>
     </main>
   );
