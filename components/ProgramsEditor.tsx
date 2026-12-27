@@ -122,7 +122,7 @@ export default function ProgramsEditor({ initial }: { initial: Program[] }) {
             <button
               onClick={() => save(program)}
               disabled={saving === program.code}
-              className="rounded-lg bg-sky-700 text-white px-4 py-2 text-sm font-medium disabled:opacity-50"
+              className="btn-primary rounded-lg px-4 py-2 text-sm font-medium disabled:opacity-50"
             >
               {saving === program.code ? "Saving..." : `Save ${program.code}`}
             </button>

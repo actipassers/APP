@@ -19,7 +19,7 @@ export default function GoogleSetupNotice({
         </p>
         <Link
           href="/"
-          className="mt-6 inline-block rounded-lg bg-sky-700 px-5 py-2 text-sm font-medium text-white hover:bg-sky-800"
+          className="btn-primary mt-6 inline-block rounded-lg px-5 py-2 text-sm font-medium"
         >
           Back to home
         </Link>

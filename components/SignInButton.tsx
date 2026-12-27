@@ -49,12 +49,12 @@ export default function SignInButton() {
         onClick={handleSignIn}
         disabled={pending}
         aria-busy={pending}
-        className="group flex w-full items-center justify-center gap-3 rounded-xl border border-[#0e7490] bg-[#0e7490] px-5 py-3.5 text-sm font-semibold text-white shadow-sm transition hover:border-[#0b5f75] hover:bg-[#0b5f75] focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-200 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0d5961] disabled:cursor-wait disabled:opacity-60"
+        className="btn-primary group flex w-full items-center justify-center gap-3 rounded-xl px-5 py-3.5 text-sm font-semibold shadow-sm transition focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-200 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0d5961] disabled:cursor-wait disabled:opacity-60"
       >
         <GoogleIcon />
         <span>{pending ? "Connecting to Google…" : "Continue with Google"}</span>
         {!pending && (
-          <span aria-hidden="true" className="ml-auto text-teal-100 transition group-hover:translate-x-0.5">
+          <span aria-hidden="true" className="ml-auto text-white/80 transition group-hover:translate-x-0.5">
             →
           </span>
         )}

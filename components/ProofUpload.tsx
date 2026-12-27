@@ -59,7 +59,7 @@ export default function ProofUpload() {
       {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
       <button
         disabled={busy || !file}
-        className="rounded-lg bg-sky-700 text-white px-5 py-2 font-medium disabled:opacity-50"
+        className="btn-primary rounded-lg px-5 py-2 font-medium disabled:opacity-50"
       >
         {busy ? "Uploading..." : "Upload Proof of Payment"}
       </button>

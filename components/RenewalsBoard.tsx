@@ -221,7 +221,7 @@ export default function RenewalsBoard({ rows }: { rows: RenewalBoardRow[] }) {
                     <button
                       type="submit"
                       disabled={busyId === row.passer.passer_id}
-                      className="rounded-lg bg-sky-700 px-4 py-2 text-xs font-medium text-white disabled:opacity-50"
+                      className="btn-primary rounded-lg px-4 py-2 text-xs font-medium disabled:opacity-50"
                     >
                       {busyId === row.passer.passer_id
                         ? "Saving..."

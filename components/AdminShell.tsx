@@ -77,10 +77,10 @@ export default function AdminShell({
     )?.label || "Administration";
 
   const sidebar = (
-    <div className="flex h-full flex-col bg-[#0d5961] text-white">
+    <div className="flex h-full flex-col bg-gradient-to-b from-[#0e90a2] via-[#0d8c9d] to-[#0c8899] text-white">
       <div className="border-b border-white/10 px-6 py-6">
         <Brand inverse />
-        <p className="mt-5 text-[10px] font-semibold uppercase tracking-[0.22em] text-teal-100/60">
+        <p className="mt-5 text-[10px] font-semibold uppercase tracking-[0.22em] text-white/60">
           Administration
         </p>
       </div>
@@ -98,7 +98,7 @@ export default function AdminShell({
               className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
                 active
                   ? "bg-white/15 text-white shadow-sm"
-                  : "text-teal-50/75 hover:bg-white/10 hover:text-white"
+                  : "text-white/75 hover:bg-white/10 hover:text-white"
               }`}
             >
               <NavIcon name={link.icon} />
@@ -111,7 +111,7 @@ export default function AdminShell({
       <div className="border-t border-white/10 p-4">
         <Link
           href="/"
-          className="block rounded-lg px-3 py-2 text-xs text-teal-100/70 transition hover:bg-white/10 hover:text-white"
+          className="block rounded-lg px-3 py-2 text-xs text-white/70 transition hover:bg-white/10 hover:text-white"
         >
           ← Back to site
         </Link>
@@ -121,20 +121,20 @@ export default function AdminShell({
           </span>
           <div className="min-w-0">
             <p className="text-xs font-semibold">ACTI Admin</p>
-            <p className="truncate text-[10px] text-teal-100/60" title={email}>
+            <p className="truncate text-[10px] text-white/60" title={email}>
               {email}
             </p>
           </div>
         </div>
         <div className="mt-2 px-3">
-          <SignOutButton className="text-xs text-teal-100/70 transition hover:text-white hover:underline" />
+          <SignOutButton className="text-xs text-white/70 transition hover:text-white hover:underline" />
         </div>
       </div>
     </div>
   );
 
   return (
-    <div className="min-h-screen bg-[#f3f7f7] md:flex">
+    <div className="min-h-screen bg-[#f1f5f9] md:flex">
       {open && (
         <button
           type="button"
@@ -165,7 +165,7 @@ export default function AdminShell({
               <MenuIcon open={open} />
             </button>
             <div>
-              <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-teal-700">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#0e90a2]">
                 ACTI Control Center
               </p>
               <p className="mt-0.5 text-sm font-semibold text-slate-800">

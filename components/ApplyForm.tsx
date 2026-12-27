@@ -75,7 +75,7 @@ export default function ApplyForm({ surveyUrl = "" }: { surveyUrl?: string }) {
       {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
       <button
         disabled={busy}
-        className="rounded-lg bg-sky-700 text-white px-5 py-2 font-medium disabled:opacity-50"
+        className="btn-primary rounded-lg px-5 py-2 font-medium disabled:opacity-50"
       >
         {busy ? "Submitting..." : "Apply for Membership"}
       </button>

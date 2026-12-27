@@ -4,6 +4,8 @@
 
 :root {
   --font-poppins: "Poppins", system-ui, -apple-system, sans-serif;
+  --acti-primary: #0e90a2;
+  --acti-primary-hover: #0b7f90;
 }
 
 html,
@@ -15,6 +17,25 @@ body {
 ::selection {
   background: #99f6e4;
   color: #134e4a;
+}
+
+/* One shared color for primary actions across the app. */
+.btn-primary {
+  background-color: var(--acti-primary);
+  border-color: var(--acti-primary);
+  color: #fff;
+  text-decoration: none;
+}
+
+.btn-primary:hover {
+  background-color: var(--acti-primary-hover);
+  border-color: var(--acti-primary-hover);
+  color: #fff;
+}
+
+.btn-primary:focus-visible {
+  outline: 2px solid var(--acti-primary);
+  outline-offset: 2px;
 }
 
 /* Subtle texture for the public hero sections. */

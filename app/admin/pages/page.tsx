@@ -57,7 +57,7 @@ export default async function AdminPagesPage() {
                 <tr key={log.log_id} className="border-t align-top">
                   <td className="p-3 capitalize">{log.action}</td>
                   <td className="p-3">
-                    <div className="font-mono text-xs">{log.page_id}</div>
+                    <div className="text-xs">{log.page_id}</div>
                     <div className="text-xs text-slate-500">{log.passer_id}</div>
                   </td>
                   <td className="p-3 text-xs">{log.admin_email}</td>

@@ -85,7 +85,7 @@ export default function MonitorRow({ row }: { row: MonitorRowData }) {
               <button
                 disabled={busy}
                 onClick={() => act(payment.payment_id, "approved")}
-                className="text-green-700 text-xs font-medium disabled:opacity-50"
+                className="btn-primary rounded-lg px-3 py-1.5 text-xs font-medium disabled:opacity-50"
               >
                 Approve
               </button>

@@ -231,7 +231,7 @@ export default function StudentPageForm({
       {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
 
       <div className="flex flex-wrap items-center gap-3">
-        <button type="submit" disabled={busy || (!page && !passerId)} className="rounded-lg bg-sky-700 px-5 py-2 font-medium text-white disabled:opacity-50">
+        <button type="submit" disabled={busy || (!page && !passerId)} className="btn-primary rounded-lg px-5 py-2 font-medium disabled:opacity-50">
           {busy ? "Saving..." : page ? "Save changes" : "Create draft"}
         </button>
         <Link href="/admin/pages" className="rounded-lg border px-5 py-2 text-sm font-medium">Cancel</Link>

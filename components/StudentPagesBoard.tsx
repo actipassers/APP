@@ -193,7 +193,7 @@ export default function StudentPagesBoard({ rows }: { rows: PageBoardRow[] }) {
                           <Link href={`/admin/pages/${page.page_id}/preview`} className="text-sky-700 underline">Preview</Link>
                           <form onSubmit={(event) => togglePublish(event, row)}>
                             <Honeypot />
-                            <button type="submit" disabled={busyId === page.page_id} className="text-xs font-medium text-slate-700 underline disabled:opacity-50">
+                            <button type="submit" disabled={busyId === page.page_id} className="btn-primary rounded-lg px-3 py-1.5 text-xs font-medium disabled:opacity-50">
                               {page.status === "published" ? "Unpublish" : "Publish"}
                             </button>
                           </form>
@@ -201,7 +201,7 @@ export default function StudentPagesBoard({ rows }: { rows: PageBoardRow[] }) {
                           <button type="button" onClick={() => openDelete(row, true)} className="text-xs font-medium text-red-700 underline">Fail & delete</button>
                         </>
                       ) : (
-                        <Link href={`/admin/pages/new?passerId=${encodeURIComponent(passer.passer_id)}`} className="rounded-lg bg-sky-700 px-3 py-1.5 text-xs font-medium text-white">
+                        <Link href={`/admin/pages/new?passerId=${encodeURIComponent(passer.passer_id)}`} className="btn-primary rounded-lg px-3 py-1.5 text-xs font-medium">
                           Create page
                         </Link>
                       )}
@@ -233,7 +233,7 @@ export default function StudentPagesBoard({ rows }: { rows: PageBoardRow[] }) {
                 <input
                   value={confirmationText}
                   onChange={(event) => setConfirmationText(event.target.value)}
-                  className="mt-1 w-full rounded-lg border px-3 py-2 font-mono outline-none focus:ring-2 focus:ring-red-500"
+                  className="mt-1 w-full rounded-lg border px-3 py-2 outline-none focus:ring-2 focus:ring-red-500"
                   autoComplete="off"
                 />
               </label>

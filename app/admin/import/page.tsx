@@ -69,7 +69,7 @@ export default function ImportPage() {
         </p>
         <button
           disabled={busy}
-          className="rounded-lg bg-sky-700 text-white px-5 py-2 font-medium disabled:opacity-50"
+          className="btn-primary rounded-lg px-5 py-2 font-medium disabled:opacity-50"
         >
           {busy ? "Importing..." : "Import Passers"}
         </button>

@@ -97,7 +97,7 @@ export default function StudentProfileView({
         <button
           type="submit"
           disabled={passwordBusy}
-          className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+          className="btn-primary rounded-lg px-4 py-2 text-sm font-medium disabled:opacity-50"
         >
           {passwordBusy ? "Checking..." : "Unlock membership information"}
         </button>
@@ -165,7 +165,7 @@ export default function StudentProfileView({
                   href={customPage.lms_url}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-block rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700"
+                  className="btn-primary inline-block rounded-lg px-4 py-2 text-sm font-medium"
                 >
                   Open LMS ↗
                 </a>
@@ -209,7 +209,7 @@ export default function StudentProfileView({
                       <a
                         href={qr}
                         download={`passer-${passer.passer_id}-qr.png`}
-                        className="mt-4 inline-block rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium hover:bg-slate-50"
+                        className="btn-primary mt-4 inline-block rounded-lg px-4 py-2 text-sm font-medium"
                       >
                         Download QR code
                       </a>
@@ -276,7 +276,7 @@ export default function StudentProfileView({
                   <a
                     href={qr}
                     download={`passer-${passer.passer_id}-qr.png`}
-                    className="mt-5 inline-block rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium hover:bg-slate-50"
+                    className="btn-primary mt-5 inline-block rounded-lg px-4 py-2 text-sm font-medium"
                   >
                     Download QR code
                   </a>
