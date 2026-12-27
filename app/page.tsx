@@ -42,12 +42,6 @@ export default function Home() {
             <Brand inverse />
             <nav aria-label="Main navigation" className="flex items-center gap-2 sm:gap-4">
               <Link
-                href="/directory"
-                className="hidden rounded-lg px-3 py-2 text-sm font-medium text-teal-50/80 transition hover:bg-white/10 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-200 sm:inline-flex"
-              >
-                Passers Directory
-              </Link>
-              <Link
                 href="/login"
                 className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 text-sm font-semibold text-white transition hover:-translate-y-0.5 hover:bg-white/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-200"
               >
@@ -77,12 +71,6 @@ export default function Home() {
               >
                 Sign in as Passer
                 <span aria-hidden="true">→</span>
-              </Link>
-              <Link
-                href="/directory"
-                className="inline-flex items-center justify-center rounded-xl border border-white/25 px-6 py-3.5 text-sm font-semibold text-white transition hover:-translate-y-0.5 hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-200"
-              >
-                View Passers Directory
               </Link>
             </div>
             <div className="mt-8 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs font-medium text-teal-100/70">
