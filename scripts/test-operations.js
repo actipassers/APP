@@ -20,6 +20,7 @@ const ExcelJS = require("exceljs");
 const workflow = require("../lib/workflow.ts");
 const monitoring = require("../lib/monitoring.ts");
 const imports = require("../lib/passers-import.ts");
+const trackingImports = require("../lib/tracking-import.ts");
 const excel = require("../lib/excel.ts");
 const email = require("../lib/email.ts");
 
@@ -141,6 +142,29 @@ assert.strictEqual(mapped.items.length, 1);
 assert.strictEqual(mapped.items[0].email, "juan@example.com");
 assert.strictEqual(mapped.skipped, 1);
 assert.match(mapped.errors[0], /Row 3/);
+
+const tracked = trackingImports.mapTrackingRecords([
+  ["application_id", "email", "tracking_number", "tracking_url", "tracking_status"],
+  ["A1", "member@example.com", "TRACK123", "https://courier.example/TRACK123", "Out for delivery"],
+  ["A1", "member@example.com", "DUPLICATE", "", "Pending"],
+  ["A404", "", "TRACK404", "", "Pending"],
+  ["A2", "other@example.com", "TRACK2", "http://insecure.example/TRACK2", "Pending"],
+], [
+  application(),
+  { ...application("pending", "A2"), passer_id: "P2", email: "other@example.com" },
+]);
+assert.strictEqual(tracked.items.length, 1);
+assert.strictEqual(tracked.items[0].applicationId, "A1");
+assert.strictEqual(tracked.items[0].trackingNumber, "TRACK123");
+assert.strictEqual(tracked.skipped, 3);
+assert.strictEqual(tracked.errors.length, 3);
+const ambiguous = trackingImports.mapTrackingRecords([
+  ["email", "tracking_number"],
+  ["member@example.com", "TRACK_AMBIGUOUS"],
+], [application(), { ...application("pending", "A2"), email: "member@example.com" }]);
+assert.strictEqual(ambiguous.items.length, 0);
+assert.strictEqual(ambiguous.skipped, 1);
+assert.match(ambiguous.errors[0], /Multiple applications/);
 
 async function testExcelAndFiles() {
   const buffer = await excel.createMonitoringExcel(rows);

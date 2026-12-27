@@ -279,7 +279,7 @@ function SummaryCard({
   };
   return (
     <div className={`rounded-xl p-4 ${styles[tone]}`}>
-      <div className="text-2xl font-bold">{value}</div>
+      <div className="text-xl font-semibold">{value}</div>
       <div className="text-xs font-medium">{label}</div>
     </div>
   );

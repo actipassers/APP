@@ -28,6 +28,7 @@ export function formatActivityAction(action: string): string {
     "membership.activated": "Membership activated",
     "membership.renewed": "Membership renewed",
     "passer.name_corrected": "Name corrected",
+    "passer.qr_revoked": "QR / public profile revoked",
   };
   if (labels[action]) return labels[action];
   return action

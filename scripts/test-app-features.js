@@ -1,4 +1,4 @@
-/* Focused app-feature tests: PDF generation, settings, and session selection. */
+/* Focused app-feature tests: PDF generation, storage, and session selection. */
 const assert = require("assert");
 const fs = require("fs");
 const ts = require("typescript");
@@ -21,7 +21,6 @@ require.extensions[".ts"] = (module, filename) => {
 delete process.env.GOOGLE_APP_DATA_SHEET_ID;
 delete process.env.GOOGLE_APPLICATION_PDF_FOLDER_ID;
 
-const settings = require("../lib/app-settings.ts");
 const appData = require("../lib/google/app-data.ts");
 const pdf = require("../lib/application-pdf.ts");
 const drive = require("../lib/application-pdf-drive.ts");
@@ -48,13 +47,6 @@ function loadTs(relativePath, stubs = {}) {
   );
   return mod.exports;
 }
-
-assert.strictEqual(settings.parseFontSize("small"), "small");
-assert.strictEqual(settings.parseFontSize(" LARGE "), "large");
-assert.strictEqual(settings.parseFontSize("huge"), null);
-assert.strictEqual(settings.normalizeFontSize("invalid"), "medium");
-assert.strictEqual(settings.fontSizeRootPixels("small"), 14);
-assert.strictEqual(settings.fontSizeRootPixels("large"), 18);
 
 const sessionRows = [
   { email: "Member@Example.com", session_id: "old-session", issued_at: "1" },
@@ -115,6 +107,22 @@ function testDemoDataIsSynthetic() {
   });
 }
 
+function testMembershipUi() {
+  const root = require("path").join(__dirname, "..");
+  const read = (relativePath) => fs.readFileSync(require("path").join(root, relativePath), "utf8");
+
+  assert.doesNotMatch(read("app/layout.tsx"), /FontSizeController|data-font-size/);
+  assert.doesNotMatch(read("app/admin/settings/page.tsx"), /FontSizeControl|font size/i);
+  assert.doesNotMatch(read("app/globals.css"), /data-font-size/);
+  assert.match(read("app/admin/monitoring/page.tsx"), /<MembershipWorkspace/);
+  assert.match(read("components/PassersPanel.tsx"), /<ImportPage embedded \/>/);
+  assert.match(read("components/AdminShell.tsx"), /label: "Membership"/);
+  assert.match(read("components/AdminShell.tsx"), /label: "Tracking & Email"/);
+  assert.doesNotMatch(read("components/AdminShell.tsx"), /label: "Import Passers"/);
+  assert.doesNotMatch(read("app/admin/monitoring/page.tsx"), /NotificationHistory/);
+  assert.doesNotMatch(read("components/MonitoringBoard.tsx"), /updateTracking/);
+}
+
 async function testMasterSheetGuard() {
   const previousAppData = process.env.GOOGLE_APP_DATA_SHEET_ID;
   const previousMaster = process.env.GOOGLE_SHEET_ID;
@@ -122,7 +130,7 @@ async function testMasterSheetGuard() {
   process.env.GOOGLE_SHEET_ID = "same-sheet";
   try {
     await assert.rejects(
-      () => appData.getSetting("font_size"),
+      () => appData.getActiveSessionId("member@example.com"),
       /must be different from the master member Sheet/,
     );
   } finally {
@@ -134,7 +142,6 @@ async function testMasterSheetGuard() {
 }
 
 async function testStorageDefaults() {
-  assert.strictEqual(await appData.getFontSize(), "medium");
   assert.strictEqual(await appData.getActiveSessionId("member@example.com"), null);
 }
 
@@ -374,6 +381,7 @@ async function testSessionRevocation() {
 
 async function main() {
   testDemoDataIsSynthetic();
+  testMembershipUi();
   await testMasterSheetGuard();
   await testStorageDefaults();
   await testInternalSessionIdIsNotSerialized();

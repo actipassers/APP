@@ -93,6 +93,7 @@ export async function POST(
         };
     revalidatePath("/dashboard");
     revalidatePath("/admin/monitoring");
+    revalidatePath("/admin/tracking");
     return NextResponse.json({
       application,
       notificationStatus: notification.status,

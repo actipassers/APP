@@ -88,8 +88,8 @@ master-Sheet writes or Drive uploads.
   only. Authenticated students can preview their own application PDF from the
   dashboard; the PDF endpoint checks the passer-ID ownership first.
 - `GOOGLE_APP_DATA_SHEET_ID` is for an explicitly authorized, dedicated
-  synthetic/non-production Sheet only. It stores font settings, session history,
-  and application-document metadata. It must never be the master member Sheet;
+  synthetic/non-production Sheet only. It stores session history and
+  application-document metadata. It must never be the master member Sheet;
   the app refuses that configuration and has no master-Sheet fallback.
 - `GOOGLE_APPLICATION_PDF_FOLDER_ID` is an optional, separately authorized Drive
   destination for generated application PDFs. It is not a personal-Drive upload
@@ -126,8 +126,10 @@ master-Sheet writes or Drive uploads.
 - The app creates the `pages`, `page_logs`, and `page_secrets` tabs automatically.
 - Public profiles use the existing `/p/[qr_token]` URL. Drafts do not replace
   the default public profile; deleted pages return 404.
-- **Fail & delete** or **Delete** requires typing `DELETE` and admin confirmation.
-  Only the page is hidden; passer/membership records and audit logs remain.
+- **Fail & delete page + QR** requires typing `DELETE` and admin confirmation.
+  It marks the exam failed, deletes the page, and revokes the old QR/public
+  profile URL. **Delete** keeps the existing page-only behavior. Passer and
+  membership records, as well as page/QR audit logs, remain intact.
 - Photo input accepts a publicly readable image URL; direct upload is not
   implemented yet.
 - When creating or editing a page, admins can set, change, or remove a Membership
@@ -137,11 +139,12 @@ master-Sheet writes or Drive uploads.
   records or protected page fields in the browser's client/RSC payload.
 
 ## Add passers
-Upload an `.xlsx`/`.csv` file at `/admin/import`, or create a **publicly
-viewable** Google Sheet with columns `full name`, `email`, `program` (a code such
+Open **Membership → Passers → Import Passers** to upload an `.xlsx`/`.csv`
+file directly, or use the direct `/admin/import` compatibility route. You can also create a
+**publicly viewable** Google Sheet with columns `full name`, `email`, `program` (a code such
 as `NCB`, or the full program name), and `batch` (for example
 `2026-Batch-1`). `batch_name`, `batch number`, and their underscore variants are
-also accepted. Paste a Sheet link into `/admin/import` when using that method.
+also accepted. Paste a Sheet link into the embedded import form or `/admin/import` when using that method.
 Both normal shared links and **Publish to web** links are supported. To select a
 tab, append `?sheet=TabName` to the link.
 
@@ -154,7 +157,8 @@ columns or data rows.
 
 ## Excel/CSV passer import
 
-Open **Admin → Import Passers** (`/admin/import`). Choose **Excel / CSV file** to
+Open **Membership → Passers → Import Passers**, or the direct `/admin/import`
+compatibility route. Choose **Excel / CSV file** to
 upload an `.xlsx` or `.csv` file directly, or choose **Google Sheet link** for
 the existing public-sheet workflow. The first worksheet/CSV is used. Required
 headers are `full name`, `email`, `program`, and `batch`; common name/program/
@@ -191,12 +195,14 @@ If `EMAIL_API_KEY` is present, the app also sends `Authorization: Bearer ...`.
 The endpoint must return a 2xx response for delivery to be recorded as `sent`.
 Do not put provider secrets in source control. Without these values, application
 and proof workflows still succeed, but no email is sent and the attempt is
-recorded as `skipped` in **Admin → Monitoring → Email & tracking notifications**.
+recorded as `skipped` in **Admin → Tracking & Email → Email**.
 
-Administrators can enter a tracking number, status, and HTTPS tracking URL in
-each application card under **Tracking / courier details**. Saving sends a
-`tracking.updated` email when the relay is configured. This is manual tracking
-metadata, not an automatic courier/J&T integration or shipment export.
+Administrators can use **Admin → Tracking & Email → Tracking** to enter a
+tracking number, status, and HTTPS tracking URL for one application. The
+**Upload** tab accepts a CSV/XLSX file using the synthetic template as a format
+guide. Saving sends a `tracking.updated` email when the relay is configured.
+This is manual tracking metadata, not an automatic courier/J&T integration or
+shipment export.
 
 ## Deploy (Vercel)
 Import the repository into Vercel and add the same environment variables under

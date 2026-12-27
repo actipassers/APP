@@ -4,12 +4,13 @@ import { getSession } from "@/lib/session";
 import {
   deleteStudentPage,
   getPasserById,
+  getStudentPageById,
   removePagePassword,
   setPagePassword,
   updateStudentPage,
   type StudentPagePatch,
 } from "@/lib/google/sheets";
-import type { StudentPage } from "@/lib/types";
+import type { Passer, StudentPage } from "@/lib/types";
 import {
   isHoneypotTriggered,
   verifyCsrfRequest,
@@ -17,12 +18,20 @@ import {
 
 export const dynamic = "force-dynamic";
 
-async function revalidateStudentPage(page: StudentPage) {
-  const passer = await getPasserById(page.passer_id);
+async function revalidateStudentPage(
+  page: StudentPage,
+  options: { passer?: Passer | null; qrToken?: string } = {},
+) {
+  const passer = options.passer === undefined
+    ? await getPasserById(page.passer_id)
+    : options.passer;
+  const qrToken = options.qrToken === undefined
+    ? passer?.qr_token || ""
+    : options.qrToken;
   revalidatePath("/admin/pages");
   revalidatePath(`/admin/pages/${page.page_id}/edit`);
   revalidatePath(`/admin/pages/${page.page_id}/preview`);
-  if (passer) revalidatePath(`/p/${passer.qr_token}`);
+  if (qrToken) revalidatePath(`/p/${qrToken}`);
 }
 
 export async function PATCH(
@@ -96,11 +105,25 @@ export async function DELETE(
   }
 
   try {
+    // Capture the existing public URL before a failed-student deletion clears
+    // the passer's QR token. No post-delete Sheet read is needed for revalidation.
+    const existingPage = await getStudentPageById(params.pageId);
+    const previousPasser = existingPage
+      ? await getPasserById(existingPage.passer_id)
+      : null;
+    const previousQrToken = previousPasser?.qr_token || "";
     const page = await deleteStudentPage(params.pageId, session.user.email, {
       markFailed: body.markFailed === true,
       reason: typeof body.reason === "string" ? body.reason : undefined,
     });
-    await revalidateStudentPage(page);
+    await revalidateStudentPage(page, {
+      passer: previousPasser,
+      qrToken: previousQrToken,
+    });
+    if (body.markFailed === true) {
+      revalidatePath("/dashboard");
+      revalidatePath("/admin/monitoring");
+    }
     return NextResponse.json({ ok: true, page });
   } catch (error) {
     return NextResponse.json(

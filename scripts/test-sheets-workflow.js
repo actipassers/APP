@@ -458,6 +458,52 @@ async function main() {
   assert.strictEqual(tabs.programs.rows.length, programRowsBeforeEdit + 1);
   assert.strictEqual(rowObject("programs", "code", "NCB").fee, "450");
 
+  // Failed-student deletion removes the page and revokes only QR/profile access.
+  const failedPage = await sheets.createStudentPage({
+    passer_id: "P2",
+    title: "Second Member failed page",
+  }, "admin@example.com");
+  const failedMembershipBefore = await sheets.getMembershipByPasserId(
+    "P2",
+    "second@example.com",
+  );
+  assert.ok(failedMembershipBefore);
+  const deletedFailedPage = await sheets.deleteStudentPage(
+    failedPage.page_id,
+    "admin@example.com",
+    { markFailed: true, reason: "Failed examinee test" },
+  );
+  assert.strictEqual(deletedFailedPage.status, "deleted");
+  assert.strictEqual(deletedFailedPage.exam_status, "failed");
+  assert.strictEqual(rowObject("pages", "page_id", failedPage.page_id).status, "deleted");
+  assert.strictEqual((await sheets.getPasserById("P2"))?.qr_token, "");
+  assert.strictEqual(await sheets.getPasserByToken("qr-2"), null);
+  assert.strictEqual(
+    (await sheets.getMembershipByPasserId("P2", "second@example.com"))?.membership_id,
+    failedMembershipBefore.membership_id,
+    "failed-student deletion must preserve membership records",
+  );
+  assert.ok(
+    tabs.page_logs.rows.some(
+      (row) => row[tabs.page_logs.headers.indexOf("action")] === "deleted",
+    ),
+    "page deletion must retain an audit log",
+  );
+  assert.ok(
+    tabs.activity_logs.rows.some(
+      (row) => row[tabs.activity_logs.headers.indexOf("action")] === "passer.qr_revoked",
+    ),
+    "QR revocation must retain an audit log",
+  );
+
+  // Ordinary page deletion keeps the existing page-only scope and QR token.
+  const ordinaryPage = await sheets.createStudentPage({
+    passer_id: "P3",
+    title: "Third Member ordinary page",
+  }, "admin@example.com");
+  await sheets.deleteStudentPage(ordinaryPage.page_id, "admin@example.com");
+  assert.strictEqual((await sheets.getPasserById("P3"))?.qr_token, "qr-3");
+
   console.log("Sheets workflow tests: all passed");
 }
 

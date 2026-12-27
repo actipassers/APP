@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { ActivityLog, Passer, Program } from "@/lib/types";
@@ -44,7 +44,7 @@ const workflowStyles: Record<ApplicationWorkflowState, string> = {
 function WorkflowBadge({ state }: { state: ApplicationWorkflowState }) {
   return (
     <span
-      className={`inline-flex rounded-full px-2.5 py-1 text-[11px] font-semibold ring-1 ring-inset ${workflowStyles[state]}`}
+      className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset ${workflowStyles[state]}`}
     >
       {workflowLabels[state]}
     </span>
@@ -56,11 +56,13 @@ export default function MonitoringBoard({
   logs,
   passers,
   programs,
+  view = "applications",
 }: {
   rows: MonitorRowData[];
   logs: ActivityLog[];
   passers: Passer[];
   programs: Program[];
+  view?: "applications" | "activity";
 }) {
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -111,155 +113,205 @@ export default function MonitoringBoard({
 
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-        <SummaryCard label="Total applications" value={counts.total} tone="slate" />
-        <SummaryCard label="Awaiting proof" value={counts.awaitingProof} tone="sky" />
-        <SummaryCard label="Needs review" value={counts.awaitingReview} tone="amber" />
-        <SummaryCard label="Needs resubmission" value={counts.needsResubmission} tone="red" />
-        <SummaryCard label="Approved" value={counts.approved} tone="green" />
-      </div>
-
-      <section className="rounded-2xl border bg-white p-4 shadow-sm sm:p-5" aria-label="Filter applications">
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_180px_150px_150px]">
-          <label className="block">
-            <span className="mb-1 block text-xs font-semibold text-slate-600">Search</span>
-            <input
-              type="search"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Name, email, program, or batch"
-              className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
+      {view === "applications" && (
+        <>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+            <SummaryCard
+              label="All applications"
+              value={counts.total}
+              tone="slate"
+              active={statusFilter === "all"}
+              onClick={() => setStatusFilter("all")}
             />
-          </label>
-          <label className="block">
-            <span className="mb-1 block text-xs font-semibold text-slate-600">Status</span>
-            <select
-              value={statusFilter}
-              onChange={(event) => setStatusFilter(event.target.value)}
-              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
-            >
-              <option value="all">All applications</option>
-              <option value="awaiting_proof">Awaiting proof</option>
-              <option value="awaiting_review">Needs review</option>
-              <option value="needs_resubmission">Needs resubmission</option>
-              <option value="approved">Approved</option>
-            </select>
-          </label>
-          <label className="block">
-            <span className="mb-1 block text-xs font-semibold text-slate-600">Program</span>
-            <select
-              value={programFilter}
-              onChange={(event) => setProgramFilter(event.target.value)}
-              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
-            >
-              <option value="all">All programs</option>
-              {programOptions.map((code) => (
-                <option key={code} value={code}>{code}</option>
-              ))}
-            </select>
-          </label>
-          <label className="block">
-            <span className="mb-1 block text-xs font-semibold text-slate-600">Batch</span>
-            <select
-              value={batchFilter}
-              onChange={(event) => setBatchFilter(event.target.value)}
-              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
-            >
-              <option value="all">All batches</option>
-              {batchOptions.map((batch) => (
-                <option key={batch} value={batch}>{batch}</option>
-              ))}
-            </select>
-          </label>
-        </div>
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-          <p className="text-xs text-slate-500">
-            Showing {filteredRows.length} of {rows.length} applications
-          </p>
-          <a
-            href={exportUrl}
-            download
-            className="inline-flex rounded-xl border border-teal-200 bg-teal-50 px-4 py-2 text-sm font-medium text-teal-800 hover:bg-teal-100"
-          >
-            Download filtered Excel (.xlsx)
-          </a>
-        </div>
-      </section>
-
-      {filteredRows.length === 0 ? (
-        <div className="rounded-2xl border border-dashed bg-white p-8 text-center">
-          <h2 className="font-semibold text-slate-800">No applications match</h2>
-          <p className="mt-2 text-sm text-slate-500">Try another search or clear the filters.</p>
-          <button
-            type="button"
-            onClick={() => {
-              setQuery("");
-              setStatusFilter("all");
-              setProgramFilter("all");
-              setBatchFilter("all");
-            }}
-            className="mt-4 rounded-xl border px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-          >
-            Clear filters
-          </button>
-        </div>
-      ) : (
-        <div className="grid gap-4 xl:grid-cols-2">
-          {filteredRows.map((row) => (
-            <MonitorCard
-              key={row.application_id}
-              row={row}
-              logs={logs}
-              onChanged={refresh}
+            <SummaryCard
+              label="Awaiting proof"
+              value={counts.awaitingProof}
+              tone="sky"
+              active={statusFilter === "awaiting_proof"}
+              onClick={() => setStatusFilter("awaiting_proof")}
             />
-          ))}
-        </div>
+            <SummaryCard
+              label="Needs review"
+              value={counts.awaitingReview}
+              tone="amber"
+              active={statusFilter === "awaiting_review"}
+              onClick={() => setStatusFilter("awaiting_review")}
+            />
+            <SummaryCard
+              label="Needs resubmission"
+              value={counts.needsResubmission}
+              tone="red"
+              active={statusFilter === "needs_resubmission"}
+              onClick={() => setStatusFilter("needs_resubmission")}
+            />
+            <SummaryCard
+              label="Approved"
+              value={counts.approved}
+              tone="green"
+              active={statusFilter === "approved"}
+              onClick={() => setStatusFilter("approved")}
+            />
+          </div>
+
+          <section className="rounded-2xl border bg-white p-4 shadow-sm sm:p-5" aria-label="Filter applications">
+            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_180px_150px_150px]">
+              <label className="block">
+                <span className="mb-1 block text-xs font-semibold text-slate-600">Search</span>
+                <input
+                  type="search"
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  placeholder="Name, email, Ref No., Member No., or tracking"
+                  className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
+                />
+              </label>
+              <label className="block">
+                <span className="mb-1 block text-xs font-semibold text-slate-600">Status</span>
+                <select
+                  value={statusFilter}
+                  onChange={(event) => setStatusFilter(event.target.value)}
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
+                >
+                  <option value="all">All applications</option>
+                  <option value="awaiting_proof">Awaiting proof</option>
+                  <option value="awaiting_review">Needs review</option>
+                  <option value="needs_resubmission">Needs resubmission</option>
+                  <option value="approved">Approved</option>
+                </select>
+              </label>
+              <label className="block">
+                <span className="mb-1 block text-xs font-semibold text-slate-600">Program</span>
+                <select
+                  value={programFilter}
+                  onChange={(event) => setProgramFilter(event.target.value)}
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
+                >
+                  <option value="all">All programs</option>
+                  {programOptions.map((code) => (
+                    <option key={code} value={code}>{code}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="block">
+                <span className="mb-1 block text-xs font-semibold text-slate-600">Batch</span>
+                <select
+                  value={batchFilter}
+                  onChange={(event) => setBatchFilter(event.target.value)}
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
+                >
+                  <option value="all">All batches</option>
+                  {batchOptions.map((batch) => (
+                    <option key={batch} value={batch}>{batch}</option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+              <p className="text-xs text-slate-500">
+                Showing {filteredRows.length} of {rows.length} applications
+              </p>
+              <a
+                href={exportUrl}
+                download
+                className="inline-flex rounded-xl border border-teal-200 bg-teal-50 px-4 py-2 text-sm font-medium text-teal-800 hover:bg-teal-100"
+              >
+                Download filtered Excel (.xlsx)
+              </a>
+            </div>
+          </section>
+
+          {filteredRows.length === 0 ? (
+            <div className="rounded-2xl border border-dashed bg-white px-6 py-12 text-center shadow-sm">
+              <div className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-slate-100 text-slate-500">
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" className="h-6 w-6">
+                  <path d="M12 3 5 6v5c0 4.5 2.8 8.2 7 10 4.2-1.8 7-5.5 7-10V6l-7-3Z" />
+                  <path d="m9 12 2 2 4-4" />
+                </svg>
+              </div>
+              <h2 className="mt-4 font-semibold text-slate-800">
+                {rows.length === 0 ? "No membership applications yet" : "No applications match this view"}
+              </h2>
+              <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-500">
+                {rows.length === 0
+                  ? "Applications filed through the membership workflow will appear here."
+                  : "Try another search or clear the filters to see all applications."}
+              </p>
+              {rows.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQuery("");
+                    setStatusFilter("all");
+                    setProgramFilter("all");
+                    setBatchFilter("all");
+                  }}
+                  className="mt-4 rounded-xl border px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                >
+                  Clear filters
+                </button>
+              )}
+            </div>
+          ) : (
+            <div className="grid gap-4 xl:grid-cols-2">
+              {filteredRows.map((row) => (
+                <MonitorCard
+                  key={row.application_id}
+                  row={row}
+                  logs={logs}
+                  onChanged={refresh}
+                />
+              ))}
+            </div>
+          )}
+        </>
       )}
 
-      <section className="rounded-2xl border bg-white p-4 shadow-sm sm:p-5">
-        <div className="flex flex-wrap items-end justify-between gap-2">
-          <div>
-            <h2 className="text-lg font-bold text-slate-900">Recent membership activity</h2>
-            <p className="mt-1 text-sm text-slate-500">A private audit trail for admins.</p>
+      {view === "activity" && (
+        <section className="rounded-2xl border bg-white p-4 shadow-sm sm:p-5">
+          <div className="flex flex-wrap items-end justify-between gap-2">
+            <div>
+              <h2 className="text-lg font-bold text-slate-900">Recent membership activity</h2>
+              <p className="mt-1 text-sm text-slate-500">A private audit trail for admins.</p>
+            </div>
+            <span className="text-xs text-slate-400">Latest first</span>
           </div>
-          <span className="text-xs text-slate-400">Latest first</span>
-        </div>
-        {logs.length === 0 ? (
-          <p className="mt-4 rounded-xl bg-slate-50 p-4 text-sm text-slate-500">No activity recorded yet.</p>
-        ) : (
-          <div className="mt-4 grid gap-3 lg:grid-cols-2">
-            {logs.slice(0, 20).map((log) => {
-              const passer = passers.find((item) => item.passer_id === log.passer_id);
-              return (
-                <div key={log.log_id} className="rounded-xl bg-slate-50 p-4">
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div>
-                      <p className="text-sm font-semibold text-slate-800">
-                        {formatActivityAction(log.action)}
-                      </p>
-                      <p className="mt-0.5 text-xs text-slate-500">
-                        {passer?.full_name || log.email || log.passer_id || "Unknown passer"}
-                      </p>
+          {logs.length === 0 ? (
+            <p className="mt-4 rounded-xl bg-slate-50 p-4 text-sm text-slate-500">No activity recorded yet.</p>
+          ) : (
+            <div className="mt-4 grid gap-3 lg:grid-cols-2">
+              {logs.slice(0, 20).map((log) => {
+                const passer = passers.find((item) => item.passer_id === log.passer_id);
+                return (
+                  <div key={log.log_id} className="rounded-xl bg-slate-50 p-4">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div>
+                        <p className="text-sm font-semibold text-slate-800">
+                          {formatActivityAction(log.action)}
+                        </p>
+                        <p className="mt-0.5 text-xs text-slate-500">
+                          {passer?.full_name || log.email || log.passer_id || "Unknown passer"}
+                        </p>
+                      </div>
+                      <time className="text-[11px] text-slate-400">
+                        {formatTimestamp(log.created_at)}
+                      </time>
                     </div>
-                    <time className="text-[11px] text-slate-400">
-                      {formatTimestamp(log.created_at)}
-                    </time>
-                  </div>
-                  {log.note && <p className="mt-2 text-sm leading-6 text-slate-600">{log.note}</p>}
-                  {log.action === "passer.name_corrected" && (
-                    <p className="mt-2 text-xs text-slate-500">
-                      {log.old_value || "Previous name"} → {log.new_value || "New name"}
+                    {log.note && <p className="mt-2 text-sm leading-6 text-slate-600">{log.note}</p>}
+                    {log.action === "passer.name_corrected" && (
+                      <p className="mt-2 text-xs text-slate-500">
+                        {log.old_value || "Previous name"} → {log.new_value || "New name"}
+                      </p>
+                    )}
+                    <p className="mt-2 text-[11px] text-slate-400">
+                      By {log.actor_email || "system"}
                     </p>
-                  )}
-                  <p className="mt-2 text-[11px] text-slate-400">
-                    By {log.actor_email || "system"}
-                  </p>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </section>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      )}
     </div>
   );
 }
@@ -276,22 +328,14 @@ function MonitorCard({
   const [note, setNote] = useState("");
   const [correctionScope, setCorrectionScope] = useState<CorrectionScope>("proof");
   const [reviewWebsite, setReviewWebsite] = useState("");
-  const [busy, setBusy] = useState<"approved" | "rejected" | "name" | "tracking" | null>(null);
+  const [busy, setBusy] = useState<"approved" | "rejected" | "name" | null>(null);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [correcting, setCorrecting] = useState(false);
   const [fullName, setFullName] = useState(row.full_name);
   const [reason, setReason] = useState("");
-  const [trackingNumber, setTrackingNumber] = useState(row.tracking_number || "");
-  const [trackingUrl, setTrackingUrl] = useState(row.tracking_url || "");
-  const [trackingStatus, setTrackingStatus] = useState(row.tracking_status || "");
   const state = getApplicationWorkflowState(row, row.payments);
   const payment = row.pay;
-  useEffect(() => {
-    setTrackingNumber(row.tracking_number || "");
-    setTrackingUrl(row.tracking_url || "");
-    setTrackingStatus(row.tracking_status || "");
-  }, [row.tracking_number, row.tracking_status, row.tracking_url]);
   const rowLogs = logs
     .filter(
       (log) =>
@@ -360,46 +404,6 @@ function MonitorCard({
     }
   }
 
-  async function updateTracking(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setBusy("tracking");
-    setError("");
-    setMessage("");
-    const formData = new FormData(event.currentTarget);
-    try {
-      const response = await apiFetch(`/api/applications/${encodeURIComponent(row.application_id)}/tracking`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          trackingNumber,
-          trackingUrl,
-          trackingStatus,
-          website: String(formData.get("website") || ""),
-        }),
-      });
-      const data = (await response.json().catch(() => ({}))) as {
-        error?: string;
-        notificationStatus?: string;
-        duplicate?: boolean;
-      };
-      if (!response.ok) throw new Error(data.error || "Could not save tracking details.");
-      setMessage(
-        data.duplicate
-          ? "Tracking details already saved; no duplicate email was sent."
-          : data.notificationStatus === "sent"
-            ? "Tracking details saved and student email sent."
-            : data.notificationStatus === "failed"
-              ? "Tracking details saved, but the student email could not be sent."
-              : "Tracking details saved; email is not configured.",
-      );
-      onChanged();
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not save tracking details.");
-    } finally {
-      setBusy(null);
-    }
-  }
-
   async function correctName(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy("name");
@@ -433,7 +437,7 @@ function MonitorCard({
     <article className="rounded-2xl border bg-white p-4 shadow-sm sm:p-5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
-          <h2 className="break-words text-lg font-bold text-slate-900">{row.full_name}</h2>
+          <h2 className="break-words text-base font-semibold text-slate-900">{row.full_name}</h2>
           <p className="mt-1 break-all text-xs text-slate-500">{row.email}</p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -546,58 +550,6 @@ function MonitorCard({
       {message && <p className="mt-4 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">{message}</p>}
       {error && <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
 
-      <details className="mt-5 rounded-xl border p-4">
-        <summary className="cursor-pointer text-sm font-semibold text-slate-700">
-          Tracking / courier details
-        </summary>
-        <p className="mt-2 text-xs leading-5 text-slate-500">
-          Optional manual tracking details for the membership application. Saving also sends a tracking email when the relay is configured; no courier API is called automatically.
-        </p>
-        <form onSubmit={updateTracking} className="mt-3 space-y-3">
-          <Honeypot />
-          <div className="grid gap-3 sm:grid-cols-3">
-            <label className="block text-xs font-semibold text-slate-600">
-              Tracking number
-              <input
-                value={trackingNumber}
-                onChange={(event) => setTrackingNumber(event.target.value)}
-                maxLength={100}
-                placeholder="e.g. JT123456789"
-                className="mt-1 w-full rounded-lg border px-3 py-2 text-sm font-normal outline-none focus:border-teal-500"
-              />
-            </label>
-            <label className="block text-xs font-semibold text-slate-600">
-              Tracking status
-              <input
-                value={trackingStatus}
-                onChange={(event) => setTrackingStatus(event.target.value)}
-                maxLength={50}
-                placeholder="e.g. Out for delivery"
-                className="mt-1 w-full rounded-lg border px-3 py-2 text-sm font-normal outline-none focus:border-teal-500"
-              />
-            </label>
-            <label className="block text-xs font-semibold text-slate-600">
-              Tracking URL
-              <input
-                type="url"
-                value={trackingUrl}
-                onChange={(event) => setTrackingUrl(event.target.value)}
-                maxLength={2000}
-                placeholder="https://courier.example/track/..."
-                className="mt-1 w-full rounded-lg border px-3 py-2 text-sm font-normal outline-none focus:border-teal-500"
-              />
-            </label>
-          </div>
-          <button
-            type="submit"
-            disabled={busy !== null}
-            className="rounded-xl border border-teal-200 bg-teal-50 px-4 py-2 text-sm font-medium text-teal-800 hover:bg-teal-100 disabled:opacity-50"
-          >
-            {busy === "tracking" ? "Saving..." : "Save & email tracking update"}
-          </button>
-        </form>
-      </details>
-
       <div className="mt-5 border-t pt-4">
         {correcting ? (
           <form onSubmit={correctName} className="space-y-3 rounded-xl bg-slate-50 p-4">
@@ -681,10 +633,14 @@ function SummaryCard({
   label,
   value,
   tone,
+  active,
+  onClick,
 }: {
   label: string;
   value: number;
   tone: "slate" | "sky" | "amber" | "red" | "green";
+  active: boolean;
+  onClick: () => void;
 }) {
   const styles = {
     slate: "bg-slate-50 text-slate-700 ring-slate-200",
@@ -694,9 +650,14 @@ function SummaryCard({
     green: "bg-emerald-50 text-emerald-700 ring-emerald-200",
   };
   return (
-    <div className={`rounded-2xl p-4 ring-1 ring-inset ${styles[tone]}`}>
-      <div className="text-2xl font-bold">{value}</div>
-      <div className="mt-1 text-[11px] font-medium leading-4">{label}</div>
-    </div>
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onClick}
+      className={`rounded-2xl p-4 text-left ring-1 ring-inset transition hover:-translate-y-0.5 hover:shadow-sm ${styles[tone]} ${active ? "ring-2 ring-[#0e90a2]" : ""}`}
+    >
+      <div className="text-xl font-semibold">{value}</div>
+      <div className="mt-1 text-xs font-medium leading-4">{label}</div>
+    </button>
   );
 }

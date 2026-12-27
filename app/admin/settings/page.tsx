@@ -1,5 +1,3 @@
-import FontSizeControl from "@/components/FontSizeControl";
-
 export const dynamic = "force-dynamic";
 
 export default function AdminSettingsPage() {
@@ -7,10 +5,9 @@ export default function AdminSettingsPage() {
     <div className="mx-auto max-w-3xl space-y-6">
       <div>
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-teal-700">Administration</p>
-        <h1 className="mt-2 text-2xl font-bold text-slate-900 sm:text-3xl">Portal settings</h1>
-        <p className="mt-2 text-sm leading-6 text-slate-600">Control presentation and session behavior without changing member records.</p>
+        <h1 className="mt-2 text-2xl font-bold text-slate-900">Portal settings</h1>
+        <p className="mt-2 text-sm leading-6 text-slate-600">Manage session behavior without changing member records.</p>
       </div>
-      <FontSizeControl />
       <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" aria-labelledby="session-policy-heading">
         <h2 id="session-policy-heading" className="text-lg font-bold text-slate-900">Single-session policy</h2>
         <p className="mt-2 text-sm leading-6 text-slate-600">

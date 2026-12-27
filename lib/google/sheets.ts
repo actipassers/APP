@@ -1213,6 +1213,20 @@ export async function deleteStudentPage(
   );
   if (idx < 0) throw new Error("Student page not found or already deleted.");
   const previous = toStudentPage(rows[idx]);
+
+  let previousPasser: Passer | null = null;
+  let passerIdx = -1;
+  if (options.markFailed) {
+    const passerRows = await readTab(TABS.passers);
+    passerIdx = passerRows.findIndex(
+      (row) => text(row.passer_id) === previous.passer_id,
+    );
+    if (passerIdx < 0) {
+      throw new Error("Passer record not found; page and QR were not changed.");
+    }
+    previousPasser = toPasser(passerRows[passerIdx]);
+  }
+
   const now = new Date().toISOString();
   const page: StudentPage = {
     ...previous,
@@ -1222,16 +1236,49 @@ export async function deleteStudentPage(
     updated_at: now,
     deleted_at: now,
   };
-  await updateRow(TABS.pages, idx + 2, pageRow(page));
+  const updates: { tab: string; row: number; values: string[] }[] = [
+    { tab: TABS.pages, row: idx + 2, values: pageRow(page) },
+  ];
+
+  // Failed-student deletion revokes only the public QR/profile access. The
+  // passer and membership rows remain intact for records and audit history.
+  if (previousPasser?.qr_token) {
+    const updatedPasser: Passer = { ...previousPasser, qr_token: "" };
+    updates.push({
+      tab: TABS.passers,
+      row: passerIdx + 2,
+      values: HEADERS.passers.map((header) =>
+        text(updatedPasser[header as keyof Passer]),
+      ),
+    });
+  }
+
+  // Update the page and QR in one Sheets batch so a failed-student request
+  // cannot intentionally leave only half of the confirmed action behind.
+  await updateRows(updates);
   await writePageLog(
     page,
     adminEmail,
     "deleted",
     options.reason ||
       (options.markFailed
-        ? "Failed examinee — page deleted after admin confirmation"
+        ? "Failed examinee — page deleted and QR/public profile revoked"
         : "Page deleted after admin confirmation"),
   );
+  if (previousPasser?.qr_token) {
+    await writeActivityLog({
+      entity_type: "passer",
+      entity_id: previousPasser.passer_id,
+      passer_id: previousPasser.passer_id,
+      email: previousPasser.email,
+      actor_email: adminEmail,
+      action: "passer.qr_revoked",
+      old_value: "Previous QR token",
+      new_value: "",
+      note: `Failed student page ${pageId} deleted; QR/public profile revoked`,
+      created_at: now,
+    });
+  }
   return page;
 }
 

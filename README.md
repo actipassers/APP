@@ -41,16 +41,21 @@ reference.
   public payload omits email, page title, LMS URL, and internal page IDs;
   full membership details remain protected by the published-page password
   when one is configured.
-- `/admin/import` — upload an `.xlsx`/`.csv` passer file or paste a public
-  Google Sheet link (maximum 5 MB / 5,000 rows)
+- `/admin/import` — compatibility route for an `.xlsx`/`.csv` passer file or a
+  public Google Sheet link (maximum 5 MB / 5,000 rows); the same form is embedded
+  in Membership → Passers → Import Passers
 - `/admin/programs` — edit per-program bank account + fee
-- `/admin/settings` — admin-only global font size and session-policy information
-- `/admin/monitoring` — summary cards, search/status/program/batch filters,
-  filtered `.xlsx` export, combined application + proof review, scoped correction
-  feedback, manual tracking updates, notification delivery history, activity
-  history, and audited name corrections for any passer
+- `/admin/settings` — admin-only session-policy information
+- `/admin/monitoring` — Membership with Applications, Passers, and Activity log
+  tabs, summary filters, search, filtered `.xlsx` export, combined application +
+  proof review, scoped correction feedback, and audited passer corrections
+- `/admin/tracking` — separate Upload, Tracking, and Email tabs for courier
+  file imports, manual tracking updates, and private notification history
 - `/api/admin/monitoring/export` — authenticated Excel export using the same
-  search/status/program/batch filters as the monitoring page
+  search/status/program/batch filters as the Membership applications view
+- `/api/admin/tracking/import` — admin-only CSV/XLSX tracking import with row
+  validation, application matching, audit logs, and optional student notification
+- `/api/admin/tracking/template` — admin-only synthetic tracking CSV template
 - `/admin/renewals` — review expiring/expired members and renew memberships
 - `/api/documents/[paymentId]` — authenticated PDF/image proof streaming;
   admins or the owning passer only
@@ -65,8 +70,8 @@ reference.
 - `npm run test:workflow` — application edit/resubmit/review states and document authorization
 - `npm run test:operations` — combined review transitions, filters, XLSX/CSV import/export, and email templates
 - `npm run test:sheets-workflow` — mocked Sheet migrations, review/tracking audits, and renewal replay protection
-- `npm run test:routes` — mocked admin/student API authorization, validation, review, tracking, export, uploads, PDF ownership, and font settings
-- `npm run test:app-features` — synthetic PDF generation, font validation, session revocation, and storage safeguards
+- `npm run test:routes` — mocked admin/student API authorization, validation, review, tracking, export, uploads, and PDF ownership
+- `npm run test:app-features` — synthetic PDF generation, session revocation, and storage safeguards
 - `npm run lint`, `npx tsc --noEmit`, and `npm run build`
 
 ## Operational notes

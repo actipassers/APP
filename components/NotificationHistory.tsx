@@ -18,7 +18,7 @@ export default function NotificationHistory({
         <div>
           <h2 className="text-lg font-bold text-slate-900">Email &amp; tracking notifications</h2>
           <p className="mt-1 text-sm text-slate-500">
-            Private delivery attempts for students. Skipped means the email relay is not configured.
+            Private delivery attempts for students. Skipped can mean the relay is not configured or the recipient could not be resolved.
           </p>
         </div>
         <span className="text-xs text-slate-400">Latest first</span>

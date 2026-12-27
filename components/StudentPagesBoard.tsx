@@ -113,7 +113,7 @@ export default function StudentPagesBoard({ rows }: { rows: PageBoardRow[] }) {
       if (!response.ok) throw new Error(data.error || "Could not delete page.");
       setMessage(
         target.markFailed
-          ? `${target.row.passer.full_name} was marked failed and the page was deleted.`
+          ? `${target.row.passer.full_name} was marked failed; the page was deleted and the QR/public profile was revoked.`
           : `${target.row.passer.full_name}'s page was deleted.`,
       );
       setDeleteTarget(null);
@@ -194,7 +194,7 @@ export default function StudentPagesBoard({ rows }: { rows: PageBoardRow[] }) {
                         </button>
                       </form>
                       <button type="button" onClick={() => openDelete(row, false)} className="rounded-lg px-3 py-2 text-xs font-medium text-red-700 hover:bg-red-50">Delete</button>
-                      <button type="button" onClick={() => openDelete(row, true)} className="rounded-lg px-3 py-2 text-xs font-medium text-red-700 hover:bg-red-50">Fail & delete</button>
+                      <button type="button" onClick={() => openDelete(row, true)} className="rounded-lg px-3 py-2 text-xs font-medium text-red-700 hover:bg-red-50">Fail & delete page + QR</button>
                     </>
                   ) : (
                     <Link href={`/admin/pages/new?passerId=${encodeURIComponent(passer.passer_id)}`} className="btn-primary rounded-lg px-3 py-2 text-xs font-medium">
@@ -212,13 +212,15 @@ export default function StudentPagesBoard({ rows }: { rows: PageBoardRow[] }) {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <div role="dialog" aria-modal="true" className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
             <h2 className="text-xl font-bold text-slate-900">
-              {deleteTarget.markFailed ? "Mark failed & delete page" : "Delete student page"}
+              {deleteTarget.markFailed ? "Mark failed & delete page + QR" : "Delete student page"}
             </h2>
             <p className="mt-2 text-sm leading-6 text-slate-600">
               {deleteTarget.row.passer.full_name} · {deleteTarget.row.page.title}
             </p>
             <p className="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-700">
-              This hides the page publicly. The passer and membership records are not deleted.
+              {deleteTarget.markFailed
+                ? "This deletes the student page, marks the exam failed, and revokes the QR/public profile link. The passer and membership records are not deleted."
+                : "This hides the page publicly. The passer, QR, and membership records are not deleted."}
             </p>
             <form onSubmit={confirmDelete} className="mt-4 space-y-4">
               <Honeypot />
@@ -258,7 +260,7 @@ export default function StudentPagesBoard({ rows }: { rows: PageBoardRow[] }) {
 function Summary({ label, value }: { label: string; value: number }) {
   return (
     <div className="rounded-xl border bg-white p-4">
-      <div className="text-2xl font-bold">{value}</div>
+      <div className="text-xl font-semibold">{value}</div>
       <div className="text-xs font-medium text-slate-500">{label}</div>
     </div>
   );

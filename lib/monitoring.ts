@@ -70,8 +70,16 @@ export function filterMonitorRows(
     const state = getApplicationWorkflowState(row, row.payments);
     const matchesQuery =
       !normalizedQuery ||
-      [row.full_name, row.email, row.program_code, row.batch]
-        .some((value) => String(value || "").toLowerCase().includes(normalizedQuery));
+      [
+        row.full_name,
+        row.email,
+        row.application_id,
+        row.passer_id,
+        row.program_code,
+        row.batch,
+        row.tracking_number,
+        row.tracking_status,
+      ].some((value) => String(value || "").toLowerCase().includes(normalizedQuery));
     const matchesStatus = filters.status === "all" || state === filters.status;
     const matchesProgram =
       filters.program === "all" ||

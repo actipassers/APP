@@ -56,7 +56,7 @@ export default async function Login({
 }) {
   const session = await getSession();
   if (session?.user?.email) {
-    redirect(session.user.role === "admin" ? "/admin/import" : "/dashboard");
+    redirect(session.user.role === "admin" ? "/admin/monitoring" : "/dashboard");
   }
 
   const requestHeaders = headers();

@@ -1,14 +1,9 @@
 import { google } from "googleapis";
 import { getGoogleAuth } from "./sheets";
-import {
-  normalizeFontSize,
-  parseFontSize,
-  type FontSize,
-} from "../app-settings";
 
 /**
  * Dedicated app-data spreadsheet. This must NOT default to GOOGLE_SHEET_ID:
- * the master member Sheet is never a fallback for settings or session state.
+ * the master member Sheet is never a fallback for session or document state.
  */
 export type AppDataRow = Record<string, string>;
 
@@ -22,12 +17,10 @@ export type ApplicationDocument = {
   created_at: string;
 };
 
-const SETTINGS_TAB = "app_settings";
 const SESSIONS_TAB = "auth_sessions";
 const DOCUMENTS_TAB = "application_documents";
 
 const TAB_HEADERS: Record<string, string[]> = {
-  [SETTINGS_TAB]: ["key", "value", "updated_at"],
   [SESSIONS_TAB]: ["email", "session_id", "issued_at"],
   [DOCUMENTS_TAB]: [
     "application_id",
@@ -180,30 +173,6 @@ async function appendRow(tab: string, values: string[]): Promise<void> {
     insertDataOption: "INSERT_ROWS",
     requestBody: { values: [values] },
   });
-}
-
-export async function getSetting(key: string): Promise<string> {
-  const rows = await readRows(SETTINGS_TAB);
-  const matches = rows.filter((row) => row.key === key);
-  return matches[matches.length - 1]?.value || "";
-}
-
-export async function setSetting(key: string, value: string): Promise<void> {
-  if (!isAppDataConfigured()) {
-    throw new Error("Dedicated app-data Sheet is not configured.");
-  }
-  await appendRow(SETTINGS_TAB, [key, value, new Date().toISOString()]);
-}
-
-export async function getFontSize(): Promise<FontSize> {
-  return normalizeFontSize(await getSetting("font_size"));
-}
-
-export async function saveFontSize(value: unknown): Promise<FontSize> {
-  const fontSize = parseFontSize(value);
-  if (!fontSize) throw new Error("Choose small, medium, or large font size.");
-  await setSetting("font_size", fontSize);
-  return fontSize;
 }
 
 /** Append-only login history makes the last Sheet row the active session. */

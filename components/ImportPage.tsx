@@ -1,10 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { apiFetch } from "@/lib/client-api";
 import Honeypot from "./Honeypot";
 
-export default function ImportPage() {
+export default function ImportPage({ embedded = false }: { embedded?: boolean }) {
+  const router = useRouter();
   const [mode, setMode] = useState<"file" | "sheet">("file");
   const [url, setUrl] = useState("");
   const [file, setFile] = useState<File | null>(null);
@@ -56,6 +58,7 @@ export default function ImportPage() {
       setUrl("");
       setFile(null);
       formElement.reset();
+      router.refresh();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Import failed.");
     } finally {
@@ -64,14 +67,18 @@ export default function ImportPage() {
   }
 
   return (
-    <div className="max-w-3xl">
-      <p className="text-xs font-semibold uppercase tracking-[0.16em] text-teal-700">
-        User administration
-      </p>
-      <h1 className="mt-2 text-2xl font-bold text-slate-900">Import Passers</h1>
-      <p className="mt-2 leading-6 text-slate-600">
+    <div className={embedded ? "max-w-none" : "max-w-3xl"}>
+      {!embedded && (
+        <>
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-teal-700">
+            User administration
+          </p>
+          <h1 className="mt-2 text-2xl font-bold text-slate-900">Import Passers</h1>
+        </>
+      )}
+      <p className={embedded ? "text-sm leading-6 text-slate-600" : "mt-2 leading-6 text-slate-600"}>
         Upload students directly from Excel or CSV, or paste a publicly viewable
-        Google Sheet link. This page imports <strong>passers/students</strong>.
+        Google Sheet link. This form imports <strong>passers/students</strong>.
         Admin access is separate: add an email with <code>role=admin</code> to the
         master sheet&apos;s <code>admins</code> tab.
       </p>

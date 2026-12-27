@@ -32,7 +32,8 @@ export default async function AdminPagesPage() {
         <h1 className="text-2xl font-bold">Student Pages</h1>
         <p className="mt-1 text-slate-600">
           Create, edit, preview, and publish student profile pages. Deleted pages
-          are hidden publicly; passer and membership records remain intact.
+          are hidden publicly; failed-student deletion also revokes the QR/public
+          profile link. Passer and membership records remain intact.
         </p>
       </div>
       <StudentPagesBoard rows={rows} />

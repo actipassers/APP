@@ -9,15 +9,14 @@
 }
 
 html {
+  /* One fixed rem base; components choose only intentional heading sizes. */
   font-size: 16px;
 }
 
-html[data-font-size="small"] {
+body {
+  /* Match the compact admin menu while leaving headings free to stand out. */
   font-size: 14px;
-}
-
-html[data-font-size="large"] {
-  font-size: 18px;
+  line-height: 1.5;
 }
 
 html,

@@ -19,7 +19,7 @@ export const dynamic = "force-dynamic";
 export default async function Dashboard() {
   const session = await getSession();
   if (!session?.user?.email) redirect("/login");
-  if (session.user.role === "admin") redirect("/admin/import");
+  if (session.user.role === "admin") redirect("/admin/monitoring");
 
   const passer = await getPasserByEmail(session.user.email);
   if (!passer) {

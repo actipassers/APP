@@ -23,6 +23,7 @@ require.extensions[".ts"] = (module, filename) => {
 
 const workflow = require("../lib/workflow.ts");
 const monitoring = require("../lib/monitoring.ts");
+const trackingImports = require("../lib/tracking-import.ts");
 const excel = require("../lib/excel.ts");
 const proof = require("../lib/proof-upload.ts");
 const httpSecurity = require("../lib/http-security.ts");
@@ -33,6 +34,7 @@ const applicationPdf = require("../lib/application-pdf.ts");
 const actualStubs = {
   "@/lib/workflow": workflow,
   "@/lib/monitoring": monitoring,
+  "@/lib/tracking-import": trackingImports,
   "@/lib/excel": excel,
   "@/lib/proof-upload": proof,
   "@/lib/http-security": httpSecurity,
@@ -291,6 +293,189 @@ async function testTrackingRoute() {
     { params: { id: "A1" } },
   );
   assert.strictEqual(edgeControl.status, 400);
+}
+
+async function testTrackingImportRoute() {
+  let updates = 0;
+  let notifications = 0;
+  let lastInput;
+  const route = loadRoute("app/api/admin/tracking/import/route.ts", {
+    "@/lib/session": { getSession: async () => adminSession },
+    "@/lib/google/sheets": {
+      listApplications: async () => [application],
+      getPasserById: async () => passer,
+      getPasserByEmail: async () => passer,
+      updateApplicationTracking: async (id, input, adminEmail) => {
+        updates += 1;
+        lastInput = { id, input, adminEmail };
+        return {
+          application: {
+            ...application,
+            tracking_number: input.trackingNumber || "",
+            tracking_url: input.trackingUrl || "",
+            tracking_status: input.trackingStatus || "",
+          },
+          changed: true,
+        };
+      },
+    },
+    "@/lib/notification-service": {
+      membershipDashboardUrl: () => "https://example.com/dashboard",
+      notifyStudent: async () => {
+        notifications += 1;
+        return { status: "sent", provider: "test" };
+      },
+    },
+  });
+  const csv = "application_id,tracking_number,tracking_status\nA1,TRACK123,Out for delivery\n";
+  const response = await route.POST(
+    formRequest(
+      "https://example.com/api/admin/tracking/import",
+      new File([csv], "tracking.csv", { type: "text/csv" }),
+    ),
+  );
+  assert.strictEqual(response.status, 200);
+  const result = await bodyOf(response);
+  assert.strictEqual(result.updated, 1);
+  assert.strictEqual(result.emailed, 1);
+  assert.strictEqual(result.failed, 0);
+  assert.strictEqual(updates, 1);
+  assert.strictEqual(notifications, 1);
+  assert.strictEqual(lastInput.id, "A1");
+  assert.strictEqual(lastInput.adminEmail, "admin@example.com");
+
+  const invalid = await route.POST(
+    formRequest(
+      "https://example.com/api/admin/tracking/import",
+      new File(["application_id,tracking_url\nA1,http://insecure.example\n"], "tracking.csv", { type: "text/csv" }),
+    ),
+  );
+  assert.strictEqual(invalid.status, 400);
+  assert.strictEqual(updates, 1);
+
+  const noCsrfForm = new FormData();
+  noCsrfForm.set("website", "");
+  noCsrfForm.set("file", new File([csv], "tracking.csv", { type: "text/csv" }));
+  const noCsrf = await route.POST(
+    new NextRequest("https://example.com/api/admin/tracking/import", {
+      method: "POST",
+      body: noCsrfForm,
+    }),
+  );
+  assert.strictEqual(noCsrf.status, 403);
+  assert.strictEqual(updates, 1);
+
+  const forbiddenRoute = loadRoute("app/api/admin/tracking/import/route.ts", {
+    "@/lib/session": { getSession: async () => studentSession },
+    "@/lib/google/sheets": {
+      listApplications: async () => {
+        throw new Error("student must not reach tracking import");
+      },
+    },
+  });
+  const forbidden = await forbiddenRoute.POST(
+    formRequest(
+      "https://example.com/api/admin/tracking/import",
+      new File([csv], "tracking.csv", { type: "text/csv" }),
+    ),
+  );
+  assert.strictEqual(forbidden.status, 403);
+
+  let duplicateNotifications = 0;
+  const duplicateRoute = loadRoute("app/api/admin/tracking/import/route.ts", {
+    "@/lib/session": { getSession: async () => adminSession },
+    "@/lib/google/sheets": {
+      listApplications: async () => [application],
+      getPasserById: async () => passer,
+      getPasserByEmail: async () => passer,
+      updateApplicationTracking: async () => ({
+        application: { ...application, tracking_number: "TRACK123" },
+        changed: false,
+      }),
+    },
+    "@/lib/notification-service": {
+      membershipDashboardUrl: () => "https://example.com/dashboard",
+      notifyStudent: async () => {
+        duplicateNotifications += 1;
+        return { status: "sent", provider: "test" };
+      },
+    },
+  });
+  const duplicate = await duplicateRoute.POST(
+    formRequest(
+      "https://example.com/api/admin/tracking/import",
+      new File([csv], "tracking.csv", { type: "text/csv" }),
+    ),
+  );
+  assert.strictEqual(duplicate.status, 200);
+  assert.strictEqual((await bodyOf(duplicate)).skipped, 1);
+  assert.strictEqual(duplicateNotifications, 0);
+}
+
+async function testDeletePageRoute() {
+  const page = {
+    page_id: "PG1",
+    passer_id: "P1",
+    title: "Juan profile",
+    photo_url: "",
+    lms_url: "",
+    profile_content: "",
+    membership_content: "",
+    status: "published",
+    exam_status: "passed",
+    published_at: "2026-12-26T00:00:00.000Z",
+    created_at: "2026-12-26T00:00:00.000Z",
+    updated_at: "2026-12-26T00:00:00.000Z",
+    deleted_at: "",
+  };
+  const deletedPage = {
+    ...page,
+    status: "deleted",
+    exam_status: "failed",
+    published_at: "",
+    deleted_at: "2026-12-26T01:00:00.000Z",
+  };
+  const revalidated = [];
+  let deleteCalls = 0;
+  let deleteOptions;
+  const route = loadRoute("app/api/admin/pages/[pageId]/route.ts", {
+    "@/lib/session": { getSession: async () => adminSession },
+    "@/lib/google/sheets": {
+      getStudentPageById: async () => page,
+      getPasserById: async () => passer,
+      deleteStudentPage: async (id, email, options) => {
+        deleteCalls += 1;
+        deleteOptions = { id, email, options };
+        return deletedPage;
+      },
+    },
+    "next/cache": { revalidatePath: (path) => revalidated.push(path) },
+  });
+  const request = (confirmationText) => new NextRequest(
+    "https://example.com/api/admin/pages/PG1",
+    {
+      method: "DELETE",
+      headers: { ...csrfHeaders, "content-type": "application/json" },
+      body: JSON.stringify({
+        confirmDelete: true,
+        confirmationText,
+        markFailed: true,
+        reason: "Failed examinee",
+      }),
+    },
+  );
+  const response = await route.DELETE(request("DELETE"), { params: { pageId: "PG1" } });
+  assert.strictEqual(response.status, 200);
+  assert.strictEqual(deleteCalls, 1);
+  assert.strictEqual(deleteOptions.options.markFailed, true);
+  assert.ok(revalidated.includes("/p/qr-1"), "the old QR URL must be revalidated");
+  assert.ok(!revalidated.includes("/p/"), "an empty QR token must not revalidate /p/");
+  assert.ok(revalidated.includes("/dashboard"));
+  assert.ok(revalidated.includes("/admin/monitoring"));
+
+  const invalid = await route.DELETE(request("NO"), { params: { pageId: "PG1" } });
+  assert.strictEqual(invalid.status, 400);
+  assert.strictEqual(deleteCalls, 1, "invalid confirmation must not delete the page");
 }
 
 async function testDocumentRoute() {
@@ -574,67 +759,6 @@ async function testApplicationPdfRoute() {
   assert.strictEqual(notConfigured.status, 503);
 }
 
-async function testFontSettingsRoute() {
-  const studentRoute = loadRoute("app/api/admin/settings/route.ts", {
-    "@/lib/session": { getSession: async () => studentSession },
-    "@/lib/google/app-data": {
-      getFontSize: async () => "medium",
-      isAppDataConfigured: () => true,
-      saveFontSize: async () => "medium",
-    },
-  });
-  assert.strictEqual((await studentRoute.GET()).status, 403);
-  assert.strictEqual(
-    (await studentRoute.PUT(jsonRequest("https://example.com/api/admin/settings", { fontSize: "large" }))).status,
-    403,
-  );
-
-  const anonymousRoute = loadRoute("app/api/admin/settings/route.ts", {
-    "@/lib/session": { getSession: async () => null },
-    "@/lib/google/app-data": {},
-  });
-  assert.strictEqual((await anonymousRoute.GET()).status, 403);
-
-  let savedFontSize = "";
-  const adminRoute = loadRoute("app/api/admin/settings/route.ts", {
-    "@/lib/session": { getSession: async () => adminSession },
-    "@/lib/google/app-data": {
-      getFontSize: async () => "large",
-      isAppDataConfigured: () => true,
-      saveFontSize: async (value) => {
-        if (!["small", "medium", "large"].includes(value)) {
-          throw new Error("Choose small, medium, or large font size.");
-        }
-        savedFontSize = value;
-        return value;
-      },
-    },
-  });
-  const getResponse = await adminRoute.GET();
-  assert.strictEqual(getResponse.status, 200);
-  assert.strictEqual((await getResponse.json()).fontSize, "large");
-  assert.strictEqual(
-    (await adminRoute.PUT(
-      jsonRequest("https://example.com/api/admin/settings", { fontSize: "large" }, {
-        cookie: "",
-        "x-csrf-token": "",
-      }),
-    )).status,
-    403,
-  );
-  assert.strictEqual(
-    (await adminRoute.PUT(
-      jsonRequest("https://example.com/api/admin/settings", { fontSize: "huge" }),
-    )).status,
-    400,
-  );
-  const putResponse = await adminRoute.PUT(
-    jsonRequest("https://example.com/api/admin/settings", { fontSize: "small" }),
-  );
-  assert.strictEqual(putResponse.status, 200);
-  assert.strictEqual(savedFontSize, "small");
-}
-
 async function testRenewalRoute() {
   let renewalOptions;
   const route = loadRoute("app/api/admin/renewals/[passerId]/route.ts", {
@@ -765,11 +889,12 @@ async function testPaymentRoute() {
 async function main() {
   await testReviewRoute();
   await testTrackingRoute();
+  await testTrackingImportRoute();
+  await testDeletePageRoute();
   await testDocumentRoute();
   await testExportRoute();
   await testApplicationRoute();
   await testApplicationPdfRoute();
-  await testFontSettingsRoute();
   await testRenewalRoute();
   await testPaymentRoute();
   console.log("API route tests: all passed");
