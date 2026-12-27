@@ -1,5 +1,6 @@
 import type { NextAuthOptions } from "next-auth";
 import GoogleProvider from "next-auth/providers/google";
+import { getAuthErrorDetails } from "../auth-utils";
 import { getPasserByEmail, isAdminEmail } from "./sheets";
 
 async function roleFor(email: string): Promise<"admin" | "passer" | null> {
@@ -18,6 +19,20 @@ export const authOptions: NextAuthOptions = {
   session: { strategy: "jwt" },
   secret: process.env.NEXTAUTH_SECRET,
   pages: { signIn: "/login", error: "/login" },
+  logger: {
+    error(code, metadata) {
+      // NextAuth metadata can contain request details; log only safe fields.
+      console.error("ACTI NextAuth error", {
+        code,
+        ...getAuthErrorDetails(metadata),
+      });
+    },
+    warn(code) {
+      console.warn("ACTI NextAuth warning", { code });
+    },
+    // Do not enable debug output: it can include OAuth URLs and cookies.
+    debug() {},
+  },
   callbacks: {
     async signIn({ user }) {
       const email = user.email;

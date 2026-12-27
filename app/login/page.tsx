@@ -63,7 +63,8 @@ export default async function Login({
   const host =
     requestHeaders.get("x-forwarded-host") || requestHeaders.get("host");
   const protocol = requestHeaders.get("x-forwarded-proto") || "http";
-  const baseUrl = host ? `${protocol}://${host}` : process.env.NEXTAUTH_URL || "";
+  const baseUrl =
+    process.env.NEXTAUTH_URL || (host ? `${protocol}://${host}` : "");
   const googleCallbackUrl = getGoogleCallbackUrl(baseUrl);
   const isOAuthError =
     searchParams.error === "OAuthCallback" ||

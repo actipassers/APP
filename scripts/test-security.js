@@ -187,4 +187,21 @@ assert.strictEqual(
 assert.strictEqual(authUtils.getGoogleCallbackUrl(""), "");
 assert.strictEqual(authUtils.getGoogleCallbackUrl("javascript:alert(1)"), "");
 
+const authErrorDetails = authUtils.getAuthErrorDetails({
+  error: new Error("test-secret-that-must-not-be-logged"),
+  providerId: "google",
+  clientSecret: "test-client-secret-that-must-not-be-logged",
+  cookies: ["test-cookie-that-must-not-be-logged"],
+});
+assert.strictEqual(authErrorDetails.errorName, "Error");
+assert.strictEqual(authErrorDetails.providerId, "google");
+assert.strictEqual(
+  JSON.stringify(authErrorDetails).includes("must-not-be-logged"),
+  false,
+);
+assert.deepStrictEqual(
+  authUtils.getAuthErrorDetails(new Error("another-private-message")),
+  { errorName: "Error" },
+);
+
 console.log("security tests: all passed");
