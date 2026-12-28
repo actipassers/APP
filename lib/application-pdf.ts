@@ -28,7 +28,9 @@ const PAGE_WIDTH = 595.28;
 const PAGE_HEIGHT = 841.89;
 const MARGIN = 48;
 const CONTENT_WIDTH = PAGE_WIDTH - MARGIN * 2;
-const TEAL = rgb(14 / 255, 116 / 255, 144 / 255);
+const TEAL = rgb(10 / 255, 92 / 255, 105 / 255);
+const LIGHT_TEAL = rgb(232 / 255, 244 / 255, 244 / 255);
+const BORDER = rgb(199 / 255, 229 / 255, 229 / 255);
 const DARK = rgb(15 / 255, 23 / 255, 42 / 255);
 const MUTED = rgb(100 / 255, 116 / 255, 139 / 255);
 
@@ -134,7 +136,7 @@ export async function buildMembershipApplicationPdf(
     value: string,
     options: { size?: number; font?: PDFFont; color?: typeof DARK; gap?: number } = {},
   ) {
-    const size = options.size || 10;
+    const size = options.size || 11;
     const font = options.font || regular;
     const lines = wrapText(value, font, size, CONTENT_WIDTH);
     for (const line of lines) {
@@ -152,16 +154,20 @@ export async function buildMembershipApplicationPdf(
   }
 
   function drawLabelValue(label: string, value: string) {
-    ensureSpace(34);
+    const compact = input.sample;
+    ensureSpace(compact ? 28 : 34);
     page.drawText(pdfSafeText(label).toUpperCase(), {
       x: MARGIN,
       y: y - 9,
-      size: 8,
+      size: compact ? 8 : 9,
       font: bold,
-      color: MUTED,
+      color: TEAL,
     });
-    y -= 16;
-    drawText(value || "Not provided", { size: 11, gap: 8 });
+    y -= compact ? 14 : 17;
+    drawText(value || "Not provided", {
+      size: compact ? 11 : 12,
+      gap: compact ? 4 : 8,
+    });
   }
 
   page.drawRectangle({
@@ -169,6 +175,13 @@ export async function buildMembershipApplicationPdf(
     y: PAGE_HEIGHT - 112,
     width: PAGE_WIDTH,
     height: 112,
+    color: LIGHT_TEAL,
+  });
+  page.drawRectangle({
+    x: 0,
+    y: PAGE_HEIGHT - 7,
+    width: PAGE_WIDTH,
+    height: 7,
     color: TEAL,
   });
   page.drawText("ACTI.", {
@@ -176,14 +189,21 @@ export async function buildMembershipApplicationPdf(
     y: PAGE_HEIGHT - 55,
     size: 25,
     font: bold,
-    color: rgb(1, 1, 1),
+    color: TEAL,
   });
   page.drawText("CONTROL CENTER", {
     x: MARGIN,
     y: PAGE_HEIGHT - 76,
-    size: 8,
+    size: 9,
     font: bold,
-    color: rgb(0.85, 0.97, 0.98),
+    color: MUTED,
+  });
+  page.drawText("MEMBERSHIP PORTAL", {
+    x: PAGE_WIDTH - MARGIN - 112,
+    y: PAGE_HEIGHT - 55,
+    size: 9,
+    font: bold,
+    color: TEAL,
   });
   page.drawText("MEMBERSHIP APPLICATION", {
     x: MARGIN,
@@ -199,16 +219,16 @@ export async function buildMembershipApplicationPdf(
       y: y - 22,
       width: 174,
       height: 25,
-      color: rgb(1, 0.96, 0.8),
-      borderColor: rgb(0.85, 0.65, 0.2),
+      color: LIGHT_TEAL,
+      borderColor: TEAL,
       borderWidth: 1,
     });
     page.drawText("SAMPLE — NOT A MEMBERSHIP ID", {
       x: MARGIN + 10,
       y: y - 14,
-      size: 8,
+      size: 9,
       font: bold,
-      color: rgb(0.45, 0.32, 0.05),
+      color: TEAL,
     });
     y -= 42;
   }
@@ -231,9 +251,9 @@ export async function buildMembershipApplicationPdf(
   page.drawText("TESTIMONIAL / APPLICATION NOTES", {
     x: MARGIN,
     y,
-    size: 8,
+    size: 9,
     font: bold,
-    color: MUTED,
+    color: TEAL,
   });
   y -= 18;
   drawText(
@@ -243,6 +263,57 @@ export async function buildMembershipApplicationPdf(
         : "No testimonial provided."),
     { size: 10, gap: 12 },
   );
+
+  if (input.sample) {
+    ensureSpace(100);
+    y -= 8;
+    page.drawLine({
+      start: { x: MARGIN, y },
+      end: { x: PAGE_WIDTH - MARGIN, y },
+      thickness: 1,
+      color: BORDER,
+    });
+    y -= 20;
+    page.drawText("WHAT HAPPENS NEXT", {
+      x: MARGIN,
+      y,
+      size: 9,
+      font: bold,
+      color: TEAL,
+    });
+    y -= 20;
+    [
+      "1. Review your details and testimonial in the editable application form.",
+      "2. Upload a clear proof of payment for the correct program and batch.",
+      "3. Submit for admin review and receive your membership ID when approved.",
+    ].forEach((step) => {
+      drawText(step, { size: 10, gap: 7 });
+    });
+    y -= 4;
+
+    ensureSpace(64);
+    y -= 8;
+    page.drawText("ENROLLMENT SIGNATURE", {
+      x: MARGIN,
+      y,
+      size: 9,
+      font: bold,
+      color: TEAL,
+    });
+    y -= 28;
+    page.drawLine({
+      start: { x: MARGIN, y },
+      end: { x: MARGIN + 220, y },
+      thickness: 1,
+      color: BORDER,
+    });
+    y -= 18;
+    drawText("Your membership ID will use this enrollment signature during enrollment.", {
+      size: 9,
+      color: MUTED,
+      gap: 8,
+    });
+  }
 
   if (input.details) {
     ensureSpace(30);
@@ -316,11 +387,11 @@ export async function buildMembershipApplicationPdf(
 export function sampleMembershipApplicationPdfInput(): MembershipApplicationPdfInput {
   return {
     applicationId: "SAMPLE-CFRS-001",
-    fullName: "YOUR LAST NAME",
+    fullName: "Your Full Name",
     email: "student@example.invalid",
     programCode: "CFRS",
     programName: "Certified Financial Reporting Specialist",
-    batch: "SAMPLE BATCH",
+    batch: "Batch 154",
     appliedAt: "2026-01-15T00:00:00.000Z",
     testimonial:
       "This synthetic testimonial shows where the applicant’s experience will appear in the final membership application PDF.",

@@ -147,7 +147,7 @@ function StudentView() {
       />
 
       <section
-        className="brand-dark relative overflow-hidden rounded-[2rem] border border-white/10 p-6 text-white shadow-lg shadow-teal-950/10 sm:p-8"
+        className="brand-hero relative overflow-hidden rounded-[2rem] border border-teal-200 p-6 text-slate-800 shadow-sm sm:p-8"
         aria-label="Sample student summary"
       >
         <div
@@ -156,16 +156,16 @@ function StudentView() {
         />
         <div className="relative z-10 flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/70">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-teal-700">
               Sample student
             </p>
             <h3 className="mt-2 text-2xl font-bold sm:text-3xl">{passer.full_name}</h3>
-            <p className="mt-2 text-sm text-white/80">
+            <p className="mt-2 text-sm text-slate-600">
               {program.display_name} · {passer.batch} · {passer.program_code}
             </p>
-            <p className="mt-1 break-all text-xs text-white/65">{passer.email}</p>
+            <p className="mt-1 break-all text-xs text-slate-500">{passer.email}</p>
           </div>
-          <span className="inline-flex w-fit rounded-full bg-white/15 px-3 py-1.5 text-xs font-semibold text-white ring-1 ring-inset ring-white/20">
+          <span className="inline-flex w-fit rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-teal-700 ring-1 ring-inset ring-teal-200">
             SAMPLE DATA
           </span>
         </div>

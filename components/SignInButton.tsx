@@ -64,21 +64,21 @@ export default function SignInButton({ showAlternative = false }: SignInButtonPr
       </button>
       {showAlternative && (
         <>
-          <p className="mt-5 text-center text-xs text-white/60">
+          <p className="mt-5 text-center text-xs text-slate-500">
             Protected by secure verification
           </p>
           <button
             type="button"
             onClick={() => handleSignIn(true)}
             disabled={pending}
-            className="mx-auto mt-4 block text-xs font-medium text-[#45b7c7] transition hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-200 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0c5563] disabled:cursor-wait disabled:opacity-60"
+            className="mx-auto mt-4 block text-xs font-medium text-teal-700 transition hover:text-teal-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2 focus-visible:ring-offset-white disabled:cursor-wait disabled:opacity-60"
           >
             Use another Google account
           </button>
         </>
       )}
       {error && (
-        <p role="alert" className="mt-3 text-sm text-red-200">
+        <p role="alert" className="mt-3 text-sm text-red-700">
           {error}
         </p>
       )}

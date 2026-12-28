@@ -16,7 +16,7 @@ export async function GET() {
       "Content-Type": "application/pdf",
       "Content-Disposition": 'inline; filename="ACTI_Membership_Application_Sample.pdf"',
       "Content-Length": String(buffer.length),
-      "Cache-Control": "public, max-age=300",
+      "Cache-Control": "public, max-age=0, must-revalidate",
       "X-Content-Type-Options": "nosniff",
     },
   });

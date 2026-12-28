@@ -127,20 +127,20 @@ export default function QrProfileView({
   return (
     <main className="student-portal min-h-screen px-4 py-6 sm:p-6">
       <div className="mx-auto w-full max-w-xl overflow-hidden rounded-2xl border bg-white shadow">
-        <header className="brand-dark border-t-4 border-[var(--acti-primary)] px-6 py-8 text-center text-white">
+        <header className="brand-hero border-t-4 border-[var(--acti-primary)] px-6 py-8 text-center text-slate-800">
           {page?.photo_url ? (
             <div className="mx-auto mb-5 h-32 w-32">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={page.photo_url}
                 alt={`Photo of ${passer.full_name}`}
-                className="h-32 w-32 rounded-full border-4 border-white/70 object-cover"
+                className="h-32 w-32 rounded-full border-4 border-teal-200 object-cover"
               />
             </div>
           ) : (
             <div
               aria-hidden="true"
-              className="mx-auto mb-5 grid h-32 w-32 place-items-center rounded-full border-4 border-white/70 bg-white/15 text-3xl font-bold"
+              className="mx-auto mb-5 grid h-32 w-32 place-items-center rounded-full border-4 border-teal-200 bg-white text-3xl font-bold text-teal-700"
             >
               {getInitials(passer.full_name)}
             </div>
@@ -148,7 +148,7 @@ export default function QrProfileView({
           <h1 className="text-2xl font-bold tracking-[-0.02em] sm:text-3xl">
             {passer.full_name}
           </h1>
-          <p className="mt-2 text-sm font-semibold uppercase tracking-[0.18em] text-white/85">
+          <p className="mt-2 text-sm font-semibold uppercase tracking-[0.18em] text-teal-700">
             {passer.program_code}
           </p>
         </header>

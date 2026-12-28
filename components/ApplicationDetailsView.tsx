@@ -78,7 +78,7 @@ export default function ApplicationDetailsView({
         <p className="mt-2 whitespace-pre-wrap text-xs leading-5 text-slate-600">{APPLICATION_PRIVACY_TEXT}</p>
       </details>
 
-      <section>
+      <section id="application-testimonial-details">
         <h3 className="text-xs font-bold uppercase tracking-[0.12em] text-slate-500">Testimonial</h3>
         <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-600">
           {application.testimonial || "No testimonial provided."}

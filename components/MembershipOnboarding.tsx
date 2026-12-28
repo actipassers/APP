@@ -18,7 +18,9 @@ type OnboardingStep = "welcome" | "testimonial" | "proof" | "application";
 function startingStep(application: Application | null, payments: Payment[]): OnboardingStep {
   if (!application || !isDraftApplication(application)) return "welcome";
   if (!application.testimonial.trim() || !normalizePictureConsent(application.picture_consent)) {
-    return "testimonial";
+    // Always show the readiness checklist and START HERE before the first
+    // testimonial entry, including when an empty draft already exists.
+    return "welcome";
   }
   const payment = latestPaymentForApplication(payments, application.application_id);
   if (!payment || payment.status.trim().toLowerCase() === "rejected") return "proof";
@@ -122,12 +124,12 @@ export default function MembershipOnboarding({
       </header>
 
       <div className="mx-auto max-w-3xl px-4 py-6 sm:px-6 sm:py-8">
-        <section className="brand-dark relative overflow-hidden rounded-[2rem] border border-white/10 p-6 text-white shadow-lg shadow-teal-950/10 sm:p-8">
+        <section className="brand-hero relative overflow-hidden rounded-[2rem] border border-teal-200 p-6 text-slate-800 shadow-sm sm:p-8">
           <div aria-hidden="true" className="student-hero-gloss pointer-events-none absolute inset-0" />
           <div className="relative z-10">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/70">Membership onboarding</p>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-teal-700">Membership onboarding</p>
             <h1 className="mt-2 text-2xl font-bold sm:text-3xl">Welcome, {passer.full_name}</h1>
-            <p className="mt-2 text-sm leading-6 text-white/80">
+            <p className="mt-2 text-sm leading-6 text-slate-600">
               {program?.heading_label || program?.display_name || passer.program_code}
               {passer.batch ? ` · ${passer.batch}` : ""}
             </p>

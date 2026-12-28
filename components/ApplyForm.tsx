@@ -231,7 +231,7 @@ export default function ApplyForm({
         </div>
       </fieldset>
 
-      <div>
+      <div id="application-testimonial">
         <div className="flex items-center justify-between gap-3">
           <label htmlFor={editing ? "edit-testimonial" : "testimonial"} className="block text-sm font-medium text-slate-700">
             Testimonial {requireOnboardingConsent ? <span className="text-red-500" aria-hidden="true">*</span> : <span className="font-normal text-slate-400">(optional)</span>}
