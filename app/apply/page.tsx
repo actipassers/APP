@@ -9,18 +9,23 @@ const steps = [
   },
   {
     number: "02",
-    title: "Start with your testimonial",
-    description: "Review the readiness checklist, select START HERE, and provide your required testimonial and YES or NO picture-posting consent.",
+    title: "Start here and review requirements",
+    description: "Select START HERE, then review the requirements checklist and the enrollment-signature reminder for your membership ID.",
   },
   {
     number: "03",
-    title: "Upload proof of payment",
-    description: "After the testimonial step, use Next to upload your payment proof securely.",
+    title: "Share your testimonial and picture consent",
+    description: "Provide your required testimonial, answer YES or NO for picture posting, and use Next to continue.",
   },
   {
     number: "04",
+    title: "Upload proof of payment",
+    description: "Use Next to upload your payment proof securely for the correct program and batch.",
+  },
+  {
+    number: "05",
     title: "Complete and submit your application",
-    description: "Open the editable Apply Membership form, attach your enrollment signature, and submit it for admin review. Your membership ID will use that signature during enrollment.",
+    description: "Complete the PDF-like membership application, confirm your enrollment signature, and submit it for admin review. The signature submitted during enrollment will be used on your membership ID.",
   },
 ];
 
