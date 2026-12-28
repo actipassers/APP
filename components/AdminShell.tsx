@@ -91,10 +91,10 @@ export default function AdminShell({
   }, [open]);
 
   const sidebar = (
-    <div className="brand-dark flex h-full flex-col text-white">
+    <div className="admin-sidebar flex h-full flex-col text-white">
       <div className="border-b border-white/10 px-6 py-6">
         <Brand inverse />
-        <p className="mt-5 text-[10px] font-semibold uppercase tracking-[0.22em] text-white/60">
+        <p className="mt-5 text-[10px] font-semibold uppercase tracking-[0.22em] text-white/80">
           Administration
         </p>
       </div>
@@ -111,8 +111,8 @@ export default function AdminShell({
               onClick={() => setOpen(false)}
               className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-normal leading-5 transition ${
                 active
-                  ? "bg-white/15 text-white shadow-sm"
-                  : "text-white/75 hover:bg-white/10 hover:text-white"
+                  ? "bg-white text-teal-800 shadow-sm"
+                  : "text-white/90 hover:bg-white/10 hover:text-white"
               }`}
             >
               <NavIcon name={link.icon} />
@@ -125,7 +125,7 @@ export default function AdminShell({
       <div className="border-t border-white/10 p-4">
         <Link
           href="/"
-          className="block rounded-lg px-3 py-2 text-xs text-white/70 transition hover:bg-white/10 hover:text-white"
+          className="block rounded-lg px-3 py-2 text-xs text-white/85 transition hover:bg-white/10 hover:text-white"
         >
           ← Back to site
         </Link>
@@ -135,13 +135,13 @@ export default function AdminShell({
           </span>
           <div className="min-w-0">
             <p className="text-xs font-semibold">ACTI Admin</p>
-            <p className="truncate text-[10px] text-white/60" title={email}>
+            <p className="truncate text-[10px] text-white/80" title={email}>
               {email}
             </p>
           </div>
         </div>
         <div className="mt-2 px-3">
-          <SignOutButton className="text-xs text-white/70 transition hover:text-white hover:underline" />
+          <SignOutButton className="text-xs text-white/85 transition hover:text-white hover:underline" />
         </div>
       </div>
     </div>

@@ -10,24 +10,24 @@ export const dynamic = "force-dynamic";
 
 function LockIllustration() {
   return (
-    <div className="login-orb relative mx-auto grid h-44 w-44 place-items-center" aria-hidden="true">
-      <div className="absolute inset-0 rounded-full border border-white/20" />
-      <div className="absolute inset-6 rounded-full border border-white/15" />
-      <div className="absolute inset-12 rounded-full border border-white/10" />
-      <div className="login-lock relative grid h-24 w-24 place-items-center rounded-[1.75rem] border border-white/20">
+    <div className="login-orb relative mx-auto grid h-52 w-52 place-items-center" aria-hidden="true">
+      <div className="absolute inset-0 rounded-full border border-white/15" />
+      <div className="absolute inset-8 rounded-full border border-white/10" />
+      <div className="absolute inset-16 rounded-full border border-white/10" />
+      <div className="login-lock relative grid h-32 w-32 place-items-center rounded-[2rem] border border-white/20">
         <svg
           viewBox="0 0 64 64"
           fill="none"
-          className="h-14 w-14"
-          strokeWidth="3"
+          className="h-24 w-24"
+          strokeWidth="2.5"
           strokeLinecap="round"
           strokeLinejoin="round"
         >
-          <path d="M22 28v-7a10 10 0 0 1 20 0v7" stroke="#ffffff" />
-          <rect x="14" y="28" width="36" height="27" rx="7" fill="#159fb0" stroke="#ffffff" />
-          <path d="M32 38v7" stroke="#062f3a" />
-          <circle cx="32" cy="37" r="2" fill="#062f3a" stroke="none" />
-          <circle cx="45" cy="31" r="2" fill="#5eead4" stroke="none" />
+          <path d="M20 29v-8a12 12 0 0 1 24 0v8" stroke="#ffffff" strokeWidth="5" />
+          <rect x="12" y="28" width="40" height="30" rx="8" fill="#159fb0" stroke="#ffffff" />
+          <path d="M32 38v8" stroke="#062f3a" strokeWidth="3" />
+          <circle cx="32" cy="37" r="3" fill="#062f3a" stroke="none" />
+          <circle cx="45" cy="33" r="2.5" fill="#5eead4" stroke="none" />
         </svg>
       </div>
     </div>

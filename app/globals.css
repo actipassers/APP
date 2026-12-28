@@ -52,6 +52,25 @@ body {
   outline-offset: 2px;
 }
 
+/* White public actions with teal text on the teal hero and login panels. */
+.btn-light {
+  background-color: #fff;
+  border: 1px solid var(--acti-primary);
+  color: var(--acti-primary-hover);
+  text-decoration: none;
+}
+
+.btn-light:hover {
+  background-color: #f0fdfa;
+  border-color: var(--acti-primary-hover);
+  color: var(--acti-dark);
+}
+
+.btn-light:focus-visible {
+  outline: 2px solid var(--acti-primary);
+  outline-offset: 2px;
+}
+
 /* Shared brand surfaces and accents. */
 .brand-dark {
   background-color: var(--acti-dark);
@@ -63,6 +82,10 @@ body {
 
 .brand-text {
   color: var(--acti-primary);
+}
+
+.admin-sidebar {
+  background-color: var(--acti-primary-hover);
 }
 
 /* Subtle texture for the public hero sections. */
@@ -142,15 +165,6 @@ body {
 
 .login-form-gloss {
   background: linear-gradient(120deg, rgba(255, 255, 255, 0.08), transparent 45%, rgba(255, 255, 255, 0.03));
-}
-
-.login-signin-button {
-  background-image:
-    linear-gradient(115deg, rgba(255, 255, 255, 0.18), transparent 45%),
-    linear-gradient(135deg, var(--acti-primary), var(--acti-primary-hover));
-  box-shadow:
-    0 12px 25px -12px rgba(0, 0, 0, 0.35),
-    inset 0 1px 0 rgba(255, 255, 255, 0.25);
 }
 
 /* Neutral student surfaces with the same dark-teal brand accents. */
