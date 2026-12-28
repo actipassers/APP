@@ -125,16 +125,21 @@ body {
 
 /* Teal login environment with a readable white form card. */
 .login-page {
+  /* A slightly deeper login-only teal; admin and other brand surfaces stay unchanged. */
+  --login-primary: #167483;
+  --login-hover: #116b7a;
+  --login-deep: #0e5866;
+  --login-brand-gradient: linear-gradient(180deg, #187f8d 0%, #167483 50%, #116b7a 100%);
   background:
     radial-gradient(circle at 12% 8%, rgba(255, 255, 255, 0.12), transparent 32rem),
-    radial-gradient(circle at 92% 92%, rgba(19, 119, 136, 0.18), transparent 34rem),
-    var(--acti-brand-gradient);
+    radial-gradient(circle at 92% 92%, rgba(17, 107, 122, 0.18), transparent 34rem),
+    var(--login-brand-gradient);
 }
 
 .login-grid {
   background-image:
-    linear-gradient(rgba(27, 141, 157, 0.14) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(27, 141, 157, 0.14) 1px, transparent 1px);
+    linear-gradient(rgba(24, 127, 141, 0.14) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(24, 127, 141, 0.14) 1px, transparent 1px);
   background-size: 36px 36px;
   mask-image: linear-gradient(to bottom, black, transparent 88%);
 }
@@ -142,7 +147,7 @@ body {
 .login-card {
   background: #fff;
   border-color: rgba(255, 255, 255, 0.35);
-  box-shadow: 0 24px 60px -35px rgba(16, 98, 113, 0.45);
+  box-shadow: 0 24px 60px -35px rgba(14, 88, 102, 0.45);
 }
 
 .login-card::before {
@@ -151,11 +156,11 @@ body {
   inset: 0;
   z-index: 0;
   pointer-events: none;
-  background: linear-gradient(115deg, rgba(27, 141, 157, 0.06), transparent 45%, rgba(27, 141, 157, 0.03));
+  background: linear-gradient(115deg, rgba(24, 127, 141, 0.06), transparent 45%, rgba(24, 127, 141, 0.03));
 }
 
 .login-brand-panel {
-  background: var(--acti-brand-gradient);
+  background: var(--login-brand-gradient);
   color: #fff;
 }
 
@@ -173,10 +178,10 @@ body {
 }
 
 .login-lock {
-  background: linear-gradient(145deg, rgba(255, 255, 255, 0.18), rgba(19, 119, 136, 0.35));
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.18), rgba(17, 107, 122, 0.35));
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.2),
-    0 18px 35px -18px rgba(16, 98, 113, 0.35);
+    0 18px 35px -18px rgba(14, 88, 102, 0.35);
 }
 
 .login-form-panel {
@@ -188,14 +193,14 @@ body {
 }
 
 .login-signin-button {
-  border-color: var(--acti-primary);
-  background: var(--acti-brand-gradient);
-  box-shadow: 0 12px 25px -16px rgba(16, 98, 113, 0.55);
+  border-color: var(--login-primary);
+  background: var(--login-brand-gradient);
+  box-shadow: 0 12px 25px -16px rgba(14, 88, 102, 0.55);
 }
 
 .login-signin-button:hover {
-  border-color: var(--acti-primary-hover);
-  background: linear-gradient(180deg, #188192, #106271);
+  border-color: var(--login-hover);
+  background: linear-gradient(180deg, var(--login-primary), var(--login-deep));
   color: #fff;
 }
 

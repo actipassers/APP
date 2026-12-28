@@ -23,9 +23,9 @@ function LockIllustration() {
           strokeLinejoin="round"
         >
           <path d="M20 29v-8a12 12 0 0 1 24 0v8" stroke="#ffffff" strokeWidth="5" />
-          <rect x="12" y="28" width="40" height="30" rx="8" fill="#1b8d9d" stroke="#ffffff" />
-          <path d="M32 38v8" stroke="#137788" strokeWidth="3" />
-          <circle cx="32" cy="37" r="3" fill="#137788" stroke="none" />
+          <rect x="12" y="28" width="40" height="30" rx="8" fill="#187f8d" stroke="#ffffff" />
+          <path d="M32 38v8" stroke="#116b7a" strokeWidth="3" />
+          <circle cx="32" cy="37" r="3" fill="#116b7a" stroke="none" />
           <circle cx="45" cy="33" r="2.5" fill="#99f6e4" stroke="none" />
         </svg>
       </div>
