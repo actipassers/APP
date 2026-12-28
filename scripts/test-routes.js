@@ -991,6 +991,20 @@ async function testResumedFinalizationRoute() {
   assert.strictEqual(updates[0].applicationId, resumedDraft.application_id);
   assert.strictEqual(updates[0].actorEmail, passer.email);
   assert.strictEqual((await bodyOf(response)).application.status, "pending");
+
+  // A rejected proof on an incomplete legacy row is not a route-level bypass
+  // for guided onboarding, even though replacement proof is normally allowed.
+  rows = [{
+    ...resumedDraft,
+    status: "pending",
+    testimonial: "",
+    picture_consent: "",
+  }];
+  payments = [{ ...payment, application_id: resumedDraft.application_id, status: "rejected" }];
+  updates = [];
+  response = await finalize();
+  assert.strictEqual(response.status, 400);
+  assert.strictEqual(updates.length, 0);
 }
 
 async function testApplicationRoute() {
@@ -1470,12 +1484,13 @@ async function testPaymentRoute() {
   // history before the guided testimonial/consent transition has happened.
   let legacyUploads = 0;
   let legacyPaymentAdded = false;
+  let legacyPayments = [];
   const legacyRoute = loadRoute("app/api/payments/route.ts", {
     "@/lib/session": { getSession: async () => studentSession },
     "@/lib/google/sheets": {
       getPasserByEmail: async () => passer,
       listApplications: async () => [{ ...application, status: "pending", testimonial: "", picture_consent: "" }],
-      listPayments: async () => [],
+      listPayments: async () => legacyPayments,
       addPayment: async () => {
         legacyPaymentAdded = true;
         return payment;
@@ -1492,6 +1507,16 @@ async function testPaymentRoute() {
     formRequest("https://example.com/api/payments", new File([validPng], "proof.png", { type: "image/png" })),
   );
   assert.strictEqual(legacyResponse.status, 400);
+  assert.strictEqual(legacyUploads, 0);
+  assert.strictEqual(legacyPaymentAdded, false);
+
+  // Rejected proof on the same legacy row also keeps direct proof upload
+  // locked; the row cannot bypass guided onboarding through this route.
+  legacyPayments = [{ ...payment, application_id: application.application_id, status: "rejected" }];
+  const rejectedLegacyResponse = await legacyRoute.POST(
+    formRequest("https://example.com/api/payments", new File([validPng], "proof.png", { type: "image/png" })),
+  );
+  assert.strictEqual(rejectedLegacyResponse.status, 400);
   assert.strictEqual(legacyUploads, 0);
   assert.strictEqual(legacyPaymentAdded, false);
 }

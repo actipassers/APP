@@ -28,6 +28,7 @@ import {
   canEditApplication,
   canResumeLegacyOnboarding,
   isDraftApplication,
+  isLegacyOnboardingIncomplete,
   ownsApplication,
   paymentsForApplication,
   selectStudentApplication,
@@ -273,7 +274,14 @@ export async function PATCH(request: NextRequest) {
   if (!application) {
     return NextResponse.json({ error: "Apply first" }, { status: 404 });
   }
-  if (canResumeLegacyOnboarding(application, payments)) {
+  const resumableLegacy = canResumeLegacyOnboarding(application, payments);
+  if (isLegacyOnboardingIncomplete(application) && !resumableLegacy) {
+    return NextResponse.json(
+      { error: "This legacy application is locked and cannot be edited directly." },
+      { status: 400 },
+    );
+  }
+  if (resumableLegacy) {
     return NextResponse.json(
       { error: "Save your testimonial and picture consent through guided onboarding before finalizing." },
       { status: 400 },

@@ -27,6 +27,7 @@ import {
   canResumeLegacyOnboarding,
   canUploadProof,
   isDraftApplication,
+  isLegacyOnboardingIncomplete,
   latestPaymentForApplication,
   selectStudentApplication,
 } from "@/lib/workflow";
@@ -67,6 +68,12 @@ export async function POST(request: NextRequest) {
   ) {
     return NextResponse.json(
       { error: "Complete your testimonial and picture consent before uploading proof." },
+      { status: 400 },
+    );
+  }
+  if (isLegacyOnboardingIncomplete(application) && !resumableLegacy) {
+    return NextResponse.json(
+      { error: "This legacy application is locked and cannot accept proof." },
       { status: 400 },
     );
   }
