@@ -4,14 +4,17 @@
 
 :root {
   --font-poppins: "Poppins", system-ui, -apple-system, sans-serif;
-  --acti-primary: #0a5c69;
-  --acti-primary-hover: #084b57;
-  --acti-dark: #073f4a;
-  --acti-deep: #062f3a;
+  /* Teal sampled from the supplied reference swatch (image-115). */
+  --acti-primary: #1b93a6;
+  --acti-primary-hover: #16879a;
+  --acti-primary-light: #1fa0b2;
+  --acti-dark: #16879a;
+  --acti-deep: #126f80;
+  --acti-brand-gradient: linear-gradient(180deg, #1fa0b2 0%, #1b93a6 50%, #16879a 100%);
   --acti-surface: #f0f8f8;
-  --acti-hero: #e8f4f4;
-  --acti-hero-border: #c7e5e5;
-  --acti-border: rgba(10, 92, 105, 0.18);
+  --acti-hero: #1b93a6;
+  --acti-hero-border: rgba(255, 255, 255, 0.28);
+  --acti-border: rgba(27, 147, 166, 0.22);
 }
 
 html {
@@ -39,6 +42,7 @@ body {
 /* One shared color for primary actions across the app. */
 .btn-primary {
   background-color: var(--acti-primary);
+  background-image: var(--acti-brand-gradient);
   border-color: var(--acti-primary);
   color: #fff;
   text-decoration: none;
@@ -46,6 +50,7 @@ body {
 
 .btn-primary:hover {
   background-color: var(--acti-primary-hover);
+  background-image: linear-gradient(180deg, #1b93a6, #126f80);
   border-color: var(--acti-primary-hover);
   color: #fff;
 }
@@ -74,21 +79,23 @@ body {
   outline-offset: 2px;
 }
 
-/* Shared light brand surfaces and teal accents. */
+/* Shared teal brand surfaces using the supplied reference gradient. */
 .brand-hero {
-  background-color: var(--acti-hero);
+  background: var(--acti-brand-gradient);
   border-color: var(--acti-hero-border);
+  color: #fff;
 }
 
-/* A light homepage with teal accents instead of a dark full-screen hero. */
 .home-hero {
   background:
-    radial-gradient(circle at 0% 0%, rgba(21, 159, 176, 0.10), transparent 55%),
-    linear-gradient(115deg, #e8f4f4 0%, #f3fafa 48%, #eef8f8 100%);
+    radial-gradient(circle at 0% 0%, rgba(255, 255, 255, 0.12), transparent 55%),
+    var(--acti-brand-gradient);
+  color: #fff;
 }
 
 .brand-primary {
   background-color: var(--acti-primary);
+  background-image: var(--acti-brand-gradient);
 }
 
 .brand-text {
@@ -96,8 +103,9 @@ body {
 }
 
 .admin-sidebar {
-  background-color: #f4fafa;
-  border-right: 1px solid var(--acti-hero-border);
+  background: var(--acti-brand-gradient);
+  border-right: 1px solid rgba(255, 255, 255, 0.18);
+  color: #fff;
 }
 
 /* Subtle teal grid for the white public environments. */
@@ -115,12 +123,12 @@ body {
   font-family: var(--font-poppins);
 }
 
-/* Light login environment with the same teal brand accents. */
+/* Teal login environment with a readable white form card. */
 .login-page {
   background:
-    radial-gradient(circle at 12% 8%, rgba(21, 159, 176, 0.12), transparent 32rem),
-    radial-gradient(circle at 92% 92%, rgba(10, 92, 105, 0.08), transparent 34rem),
-    linear-gradient(135deg, #f0f8f8 0%, #f8fcfc 55%, #e8f4f4 100%);
+    radial-gradient(circle at 12% 8%, rgba(255, 255, 255, 0.12), transparent 32rem),
+    radial-gradient(circle at 92% 92%, rgba(22, 135, 154, 0.18), transparent 34rem),
+    var(--acti-brand-gradient);
 }
 
 .login-grid {
@@ -133,8 +141,8 @@ body {
 
 .login-card {
   background: #fff;
-  border-color: var(--acti-hero-border);
-  box-shadow: 0 24px 60px -35px rgba(10, 92, 105, 0.28);
+  border-color: rgba(255, 255, 255, 0.35);
+  box-shadow: 0 24px 60px -35px rgba(18, 111, 128, 0.45);
 }
 
 .login-card::before {
@@ -147,7 +155,8 @@ body {
 }
 
 .login-brand-panel {
-  background: linear-gradient(145deg, #e8f4f4 0%, #f3fafa 55%, #eef8f8 100%);
+  background: var(--acti-brand-gradient);
+  color: #fff;
 }
 
 .login-brand-gloss {
@@ -164,10 +173,10 @@ body {
 }
 
 .login-lock {
-  background: linear-gradient(145deg, rgba(10, 92, 105, 0.48), rgba(6, 47, 58, 0.78));
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.18), rgba(22, 135, 154, 0.35));
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.12),
-    0 18px 35px -18px rgba(0, 0, 0, 0.35);
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 18px 35px -18px rgba(18, 111, 128, 0.35);
 }
 
 .login-form-panel {
@@ -180,17 +189,17 @@ body {
 
 .login-signin-button {
   border-color: var(--acti-primary);
-  background: var(--acti-primary);
-  box-shadow: 0 12px 25px -16px rgba(10, 92, 105, 0.55);
+  background: var(--acti-brand-gradient);
+  box-shadow: 0 12px 25px -16px rgba(18, 111, 128, 0.55);
 }
 
 .login-signin-button:hover {
   border-color: var(--acti-primary-hover);
-  background: var(--acti-primary-hover);
+  background: linear-gradient(180deg, #1b93a6, #126f80);
   color: #fff;
 }
 
-/* Neutral student surfaces with the same dark-teal brand accents. */
+/* Neutral student surfaces with the sampled teal brand accents. */
 .student-portal {
   background:
     radial-gradient(circle at 8% 0%, rgba(21, 159, 176, 0.08), transparent 28rem),

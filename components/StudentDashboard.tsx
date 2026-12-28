@@ -134,21 +134,21 @@ export default function StudentDashboard({
       </header>
 
       <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 sm:py-8">
-        <section className="brand-hero relative overflow-hidden rounded-[2rem] border border-teal-200 p-6 text-slate-800 shadow-sm sm:p-8">
+        <section className="brand-hero relative overflow-hidden rounded-[2rem] border border-white/25 p-6 text-white shadow-sm sm:p-8">
           <div aria-hidden="true" className="student-hero-gloss pointer-events-none absolute inset-0" />
           <div className="relative z-10 flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
             <div className="min-w-0">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-teal-700">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-teal-100">
                 My membership
               </p>
               <h1 className="mt-2 break-words text-2xl font-bold sm:text-3xl">
                 Welcome, {passer.full_name}
               </h1>
-              <p className="mt-2 text-sm leading-6 text-slate-600">
+              <p className="mt-2 text-sm leading-6 text-teal-50">
                 {program?.heading_label || program?.display_name || passer.program_code}
                 {batch ? ` · ${batch}` : ""} · {passer.program_code}
               </p>
-              <p className="mt-1 break-all text-xs text-slate-500">{passer.email}</p>
+              <p className="mt-1 break-all text-xs text-white/70">{passer.email}</p>
             </div>
             <div className="flex flex-wrap items-center gap-3">
               {program?.logo_drive_file_id && (
@@ -156,7 +156,7 @@ export default function StudentDashboard({
                 <img
                   src={`/api/programs/${encodeURIComponent(program.code)}/logo?v=${encodeURIComponent(program.logo_updated_at || "")}`}
                   alt={`${program.display_name} partner logo`}
-                  className="h-14 w-14 rounded-xl border border-teal-200 bg-white object-contain p-1"
+                  className="h-14 w-14 rounded-xl border border-white/40 bg-white object-contain p-1"
                 />
               )}
               <span className={`inline-flex w-fit rounded-full px-3 py-1.5 text-xs font-semibold ring-1 ring-inset ${workflowStyles[workflow]}`}>

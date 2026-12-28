@@ -57,7 +57,7 @@ export default function SignInButton({ showAlternative = false }: SignInButtonPr
         onClick={() => handleSignIn()}
         disabled={pending}
         aria-busy={pending}
-        className="btn-primary login-signin-button flex w-full items-center justify-center gap-3 rounded-full px-5 py-3.5 text-sm font-semibold transition hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-200 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0c5563] disabled:cursor-wait disabled:opacity-60"
+        className="btn-primary login-signin-button flex w-full items-center justify-center gap-3 rounded-full px-5 py-3.5 text-sm font-semibold transition hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-200 focus-visible:ring-offset-2 focus-visible:ring-offset-white disabled:cursor-wait disabled:opacity-60"
       >
         <GoogleIcon />
         <span>{pending ? "Connecting to Google…" : "Sign in with Google"}</span>

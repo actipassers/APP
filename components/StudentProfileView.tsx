@@ -114,7 +114,7 @@ export default function StudentProfileView({
         </div>
       )}
       <div className="mx-auto w-full max-w-2xl overflow-hidden rounded-2xl border bg-white shadow">
-        <div className="brand-hero px-6 py-5 text-slate-800">
+        <div className="brand-hero px-6 py-5 text-white">
           <div className="text-xs uppercase tracking-wide opacity-80">
             {customPage ? "Student Portal" : "Certified Passer"}
           </div>

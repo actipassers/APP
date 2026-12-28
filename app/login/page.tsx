@@ -10,10 +10,10 @@ export const dynamic = "force-dynamic";
 function LockIllustration() {
   return (
     <div className="login-orb relative mx-auto grid h-52 w-52 place-items-center" aria-hidden="true">
-      <div className="absolute inset-0 rounded-full border border-teal-200" />
-      <div className="absolute inset-8 rounded-full border border-teal-200/80" />
-      <div className="absolute inset-16 rounded-full border border-teal-200/60" />
-      <div className="login-lock relative grid h-32 w-32 place-items-center rounded-[2rem] border border-teal-200">
+      <div className="absolute inset-0 rounded-full border border-white/25" />
+      <div className="absolute inset-8 rounded-full border border-white/20" />
+      <div className="absolute inset-16 rounded-full border border-white/15" />
+      <div className="login-lock relative grid h-32 w-32 place-items-center rounded-[2rem] border border-white/25">
         <svg
           viewBox="0 0 64 64"
           fill="none"
@@ -22,11 +22,11 @@ function LockIllustration() {
           strokeLinecap="round"
           strokeLinejoin="round"
         >
-          <path d="M20 29v-8a12 12 0 0 1 24 0v8" stroke="#0a5c69" strokeWidth="5" />
-          <rect x="12" y="28" width="40" height="30" rx="8" fill="#c7e5e5" stroke="#0a5c69" />
-          <path d="M32 38v8" stroke="#0a5c69" strokeWidth="3" />
-          <circle cx="32" cy="37" r="3" fill="#0a5c69" stroke="none" />
-          <circle cx="45" cy="33" r="2.5" fill="#0a5c69" stroke="none" />
+          <path d="M20 29v-8a12 12 0 0 1 24 0v8" stroke="#ffffff" strokeWidth="5" />
+          <rect x="12" y="28" width="40" height="30" rx="8" fill="#1fa0b2" stroke="#ffffff" />
+          <path d="M32 38v8" stroke="#16879a" strokeWidth="3" />
+          <circle cx="32" cy="37" r="3" fill="#16879a" stroke="none" />
+          <circle cx="45" cy="33" r="2.5" fill="#99f6e4" stroke="none" />
         </svg>
       </div>
     </div>
@@ -65,14 +65,14 @@ export default async function Login({
           : "";
 
   return (
-    <main className="login-page relative min-h-screen overflow-hidden px-4 py-4 text-slate-800 sm:px-6 sm:py-6">
+    <main className="login-page relative min-h-screen overflow-hidden px-4 py-4 text-white sm:px-6 sm:py-6">
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -left-32 -top-32 h-96 w-96 rounded-full bg-teal-300/10 blur-3xl"
+        className="pointer-events-none absolute -left-32 -top-32 h-96 w-96 rounded-full bg-white/10 blur-3xl"
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -bottom-40 -right-32 h-[30rem] w-[30rem] rounded-full bg-teal-300/10 blur-3xl"
+        className="pointer-events-none absolute -bottom-40 -right-32 h-[30rem] w-[30rem] rounded-full bg-white/10 blur-3xl"
       />
 
       <div className="relative mx-auto flex min-h-[calc(100vh-2rem)] max-w-4xl items-center justify-center sm:min-h-[calc(100vh-3rem)]">
@@ -83,10 +83,10 @@ export default async function Login({
               <div className="relative z-10 flex flex-1 items-center justify-center py-4">
                 <LockIllustration />
               </div>
-              <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 border-t border-teal-200 pt-5 text-[11px] text-slate-500">
+              <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 border-t border-white/20 pt-5 text-[11px] text-white/70">
                 <span className="font-semibold uppercase tracking-[0.2em]">Secure access</span>
                 <span className="inline-flex items-center gap-2">
-                  <span className="h-2 w-2 rounded-full bg-teal-600" />
+                  <span className="h-2 w-2 rounded-full bg-teal-100" />
                   System Protected
                 </span>
               </div>
