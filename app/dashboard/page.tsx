@@ -11,7 +11,11 @@ import {
 } from "@/lib/google/sheets";
 import StudentDashboard from "@/components/StudentDashboard";
 import SignOutButton from "@/components/SignOutButton";
-import { ownsApplication, ownsAuditRecord } from "@/lib/workflow";
+import {
+  isDraftApplication,
+  ownsApplication,
+  ownsAuditRecord,
+} from "@/lib/workflow";
 import { getApplicationDocument } from "@/lib/google/app-data";
 
 export const dynamic = "force-dynamic";
@@ -53,7 +57,9 @@ export default async function Dashboard() {
   const applications = allApplications
     .filter((application) => ownsApplication(application, passer))
     .sort((a, b) => b.applied_at.localeCompare(a.applied_at));
-  const application = applications[0] || null;
+  const draft = applications.find(isDraftApplication) || null;
+  const application = applications.find((item) => !isDraftApplication(item)) || null;
+  const activeApplication = draft || application;
   const applicationIds = new Set(applications.map((item) => item.application_id));
   const payments = allPayments.filter((payment) =>
     applicationIds.has(payment.application_id),
@@ -69,7 +75,7 @@ export default async function Dashboard() {
     <StudentDashboard
       passer={passer}
       program={program}
-      application={application}
+      application={activeApplication}
       payments={payments}
       membership={membership}
       logs={ownLogs}

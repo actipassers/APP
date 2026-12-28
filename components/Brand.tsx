@@ -4,9 +4,10 @@ import Link from "next/link";
 type BrandProps = {
   inverse?: boolean;
   className?: string;
+  logoOnly?: boolean;
 };
 
-export default function Brand({ inverse = false, className = "" }: BrandProps) {
+export default function Brand({ inverse = false, className = "", logoOnly = false }: BrandProps) {
   return (
     <Link
       href="/"
@@ -27,23 +28,25 @@ export default function Brand({ inverse = false, className = "" }: BrandProps) {
           className="h-full w-full object-cover"
         />
       </span>
-      <span className="leading-none">
-        <span
-          className={`block text-[19px] font-bold tracking-[-0.05em] ${
-            inverse ? "text-white" : "text-slate-900"
-          }`}
-        >
-          ACTI
-          <span className={inverse ? "text-teal-200" : "text-teal-700"}>.</span>
+      {!logoOnly && (
+        <span className="leading-none">
+          <span
+            className={`block text-[19px] font-bold tracking-[-0.05em] ${
+              inverse ? "text-white" : "text-slate-900"
+            }`}
+          >
+            ACTI
+            <span className={inverse ? "text-teal-200" : "text-teal-700"}>.</span>
+          </span>
+          <span
+            className={`mt-1.5 block text-[9px] font-semibold uppercase tracking-[0.22em] ${
+              inverse ? "text-teal-100/70" : "text-slate-500"
+            }`}
+          >
+            Control Center
+          </span>
         </span>
-        <span
-          className={`mt-1.5 block text-[9px] font-semibold uppercase tracking-[0.22em] ${
-            inverse ? "text-teal-100/70" : "text-slate-500"
-          }`}
-        >
-          Control Center
-        </span>
-      </span>
+      )}
     </Link>
   );
 }

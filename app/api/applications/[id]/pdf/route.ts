@@ -1,12 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import type { Session } from "next-auth";
-import type { Application, Passer, Program } from "@/lib/types";
+import type { Application, Passer, Payment, Program } from "@/lib/types";
 import { getSession } from "@/lib/session";
 import {
   getApplicationById,
   getPasserByEmail,
   getPasserById,
   getPrograms,
+  listPayments,
 } from "@/lib/google/sheets";
 import { ownsApplication } from "@/lib/workflow";
 import { verifyCsrfRequest } from "@/lib/http-security";
@@ -25,6 +26,7 @@ type PdfContext = {
   application: Application;
   passer: Passer;
   program?: Program;
+  payment: Payment | null;
 };
 
 async function loadContext(
@@ -38,7 +40,6 @@ async function loadContext(
   if (!application) {
     return { error: NextResponse.json({ error: "Application not found" }, { status: 404 }) };
   }
-
   let passer: Passer | null = null;
   if (session.user.role === "passer") {
     // Resolve the session owner first. A stale application email must never
@@ -57,19 +58,31 @@ async function loadContext(
   } else {
     return { error: NextResponse.json({ error: "Forbidden" }, { status: 403 }) };
   }
+  if (application.status.trim().toLowerCase() === "draft") {
+    return {
+      error: NextResponse.json(
+        { error: "The membership application is not submitted yet." },
+        { status: 409 },
+      ),
+    };
+  }
 
-  const programs = await getPrograms();
+  const [programs, payments] = await Promise.all([getPrograms(), listPayments()]);
+  const payment = [...payments]
+    .reverse()
+    .find((item) => item.application_id === application.application_id) || null;
   return {
     context: {
       application,
       passer,
       program: programs.find((program) => program.code === application.program_code),
+      payment,
     },
   };
 }
 
 async function pdfBuffer(context: PdfContext): Promise<Buffer> {
-  const { application, passer, program } = context;
+  const { application, passer, program, payment } = context;
   return buildMembershipApplicationPdf({
     applicationId: application.application_id,
     fullName: passer.full_name,
@@ -80,6 +93,9 @@ async function pdfBuffer(context: PdfContext): Promise<Buffer> {
     status: application.status,
     appliedAt: application.applied_at,
     testimonial: application.testimonial,
+    details: application,
+    payment: payment || undefined,
+    pictureConsent: application.picture_consent || "",
   });
 }
 

@@ -11,10 +11,10 @@ import PassersPanel from "./PassersPanel";
 import ImportPage from "./ImportPage";
 import MembershipOverview from "./MembershipOverview";
 
-type MembershipTab = "applications" | "passers" | "import" | "activity";
+type MembershipTab = "monitoring" | "passers" | "import" | "activity";
 
 const tabs: { id: MembershipTab; label: string }[] = [
-  { id: "applications", label: "Applications" },
+  { id: "monitoring", label: "Monitoring" },
   { id: "passers", label: "Passers" },
   { id: "import", label: "Import Passers" },
   { id: "activity", label: "Activity log" },
@@ -33,7 +33,7 @@ export default function MembershipWorkspace({
   programs: Program[];
   overview: MembershipOverviewData;
 }) {
-  const [activeTab, setActiveTab] = useState<MembershipTab>("applications");
+  const [activeTab, setActiveTab] = useState<MembershipTab>("monitoring");
   const router = useRouter();
 
   return (
@@ -99,7 +99,7 @@ export default function MembershipWorkspace({
         role="tabpanel"
         aria-labelledby={`membership-tab-${activeTab}`}
       >
-        {activeTab === "applications" && (
+        {activeTab === "monitoring" && (
           <MonitoringBoard rows={rows} logs={logs} passers={passers} programs={programs} />
         )}
         {activeTab === "passers" && <PassersPanel passers={passers} />}

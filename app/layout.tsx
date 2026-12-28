@@ -19,7 +19,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en">
-      <body className="font-sans bg-slate-50 text-slate-800 min-h-screen antialiased">
+      <body className="font-sans bg-[var(--acti-surface)] text-slate-800 min-h-screen antialiased">
         {children}
       </body>
     </html>

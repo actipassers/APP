@@ -23,7 +23,13 @@ import {
   membershipDashboardUrl,
   notifyStudent,
 } from "@/lib/notification-service";
-import { canUploadProof, ownsApplication } from "@/lib/workflow";
+import {
+  canUploadProof,
+  isDraftApplication,
+  ownsApplication,
+} from "@/lib/workflow";
+import { isValidDateOnly } from "@/lib/membership";
+import { normalizePictureConsent } from "@/lib/application-fields";
 
 export const dynamic = "force-dynamic";
 
@@ -49,11 +55,20 @@ export async function POST(request: NextRequest) {
   const applications = (await listApplications()).filter((application) =>
     ownsApplication(application, passer),
   );
-  const application = applications.sort((a, b) =>
+  const application = applications.find(isDraftApplication) || applications.sort((a, b) =>
     b.applied_at.localeCompare(a.applied_at),
   )[0];
   if (!application) {
     return NextResponse.json({ error: "Apply first" }, { status: 400 });
+  }
+  if (
+    isDraftApplication(application) &&
+    (!application.testimonial.trim() || !normalizePictureConsent(application.picture_consent))
+  ) {
+    return NextResponse.json(
+      { error: "Complete your testimonial and picture consent before uploading proof." },
+      { status: 400 },
+    );
   }
   const payments = await listPayments();
   const latestPayment = [...payments]
@@ -70,6 +85,18 @@ export async function POST(request: NextRequest) {
   const form = await request.formData();
   if (isHoneypotTriggered(form.get("website"))) {
     return NextResponse.json({ error: "Invalid request" }, { status: 400 });
+  }
+  const paymentDate = String(
+    form.get("payment_date") || form.get("paymentDate") || "",
+  ).trim();
+  const paymentReference = String(
+    form.get("payment_reference") || form.get("paymentReference") || "",
+  ).trim();
+  if (paymentDate && !isValidDateOnly(paymentDate)) {
+    return NextResponse.json({ error: "Enter a valid payment date." }, { status: 400 });
+  }
+  if (paymentReference.length > 200 || /[\u0000-\u001f\u007f]/.test(paymentReference)) {
+    return NextResponse.json({ error: "Enter a valid payment reference." }, { status: 400 });
   }
   const file = form.get("file");
   if (!file || typeof file === "string") {
@@ -147,6 +174,8 @@ export async function POST(request: NextRequest) {
     batch: driveBatch,
     drive_file_id: id,
     file_url: url,
+    payment_date: paymentDate,
+    payment_reference: paymentReference,
     resubmission: isResubmission,
   });
   const notification = await notifyStudent({

@@ -26,6 +26,12 @@ export const CORRECTION_SCOPES: CorrectionScope[] = [
   "both",
 ];
 
+export function isDraftApplication(
+  application: Pick<Application, "status"> | null | undefined,
+): boolean {
+  return application?.status.trim().toLowerCase() === "draft";
+}
+
 export function paymentsForApplication(
   payments: Payment[],
   applicationId: string,
@@ -86,7 +92,7 @@ export function isApplicationApproved(
   application: Application | null,
   payments: Payment[],
 ): boolean {
-  if (!application) return false;
+  if (!application || isDraftApplication(application)) return false;
   const applicationStatus = application.status.trim().toLowerCase();
   // A rejected application must never be shown as approved because of an old
   // or inconsistent payment row. An explicit application approval is retained
@@ -105,6 +111,16 @@ export function getApplicationWorkflowState(
   payments: Payment[],
 ): ApplicationWorkflowState {
   if (!application) return "not_started";
+  if (isDraftApplication(application)) {
+    const latestDraftPayment = latestPaymentForApplication(
+      payments,
+      application.application_id,
+    );
+    if (!latestDraftPayment) return "awaiting_proof";
+    return latestDraftPayment.status.trim().toLowerCase() === "rejected"
+      ? "needs_resubmission"
+      : "awaiting_review";
+  }
   if (isApplicationApproved(application, payments)) return "approved";
 
   const ownPayments = paymentsForApplication(payments, application.application_id);
@@ -134,6 +150,9 @@ export function canEditApplication(
   payments: Payment[],
 ): boolean {
   if (!application || isApplicationApproved(application, payments)) return false;
+  // Drafts are finalized through the full-form PATCH route, even while their
+  // proof is pending. Other application types retain the normal review lock.
+  if (isDraftApplication(application)) return true;
   // An application-only correction must remain editable while the existing
   // proof is still under review. The proof itself stays locked; only the
   // testimonial is changed until the administrator makes the next decision.
@@ -151,16 +170,21 @@ export function canUploadProof(
   payments: Payment[],
 ): boolean {
   if (!application || isApplicationApproved(application, payments)) return false;
-  // A rejected application must be corrected and resubmitted before a new
-  // proof can move it back to submitted. Otherwise an upload could bypass the
-  // requested testimonial/application correction entirely.
-  if (application.status.trim().toLowerCase() === "rejected") return false;
   const ownPayments = paymentsForApplication(payments, application.application_id);
   // A pending proof must be decided before a replacement can be uploaded.
   if (ownPayments.some((payment) => payment.status.trim().toLowerCase() === "pending")) {
     return false;
   }
   const latest = ownPayments[ownPayments.length - 1];
+  if (isDraftApplication(application)) {
+    // The guided draft stays a draft while proof is collected. Its first proof,
+    // and a replacement after a rejected proof, must not be blocked by the
+    // legacy "rejected application" rule below.
+    return !latest || latest.status.trim().toLowerCase() === "rejected";
+  }
+  // A rejected submitted application must be corrected and resubmitted before a
+  // new proof can move it back to submitted.
+  if (application.status.trim().toLowerCase() === "rejected") return false;
   return !latest || latest.status.trim().toLowerCase() === "rejected";
 }
 

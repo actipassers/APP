@@ -1,4 +1,4 @@
-import type { Application, Passer, Program } from "./types";
+import type { Application, Passer, Payment, Program } from "./types";
 import {
   buildMembershipApplicationPdf,
   membershipPdfFileName,
@@ -9,7 +9,7 @@ import {
   recordApplicationDocument,
 } from "./google/app-data";
 import { listAdminEmails } from "./google/sheets";
-import { uploadToDrive } from "./google/drive";
+import { replaceDriveFile, uploadToDrive } from "./google/drive";
 
 export type ApplicationPdfDriveResult = {
   status: "not_configured" | "saved";
@@ -33,10 +33,11 @@ export async function saveApplicationPdfToDrive(
     application: Application;
     passer: Passer;
     program?: Program;
+    payment?: Payment | null;
   },
   options: { force?: boolean } = {},
 ): Promise<ApplicationPdfDriveResult> {
-  const { application, passer, program } = input;
+  const { application, passer, program, payment } = input;
   const previewUrl = applicationPdfPreviewUrl(application.application_id);
   const folderId = process.env.GOOGLE_APPLICATION_PDF_FOLDER_ID?.trim() || "";
   if (!folderId) return { status: "not_configured", previewUrl };
@@ -69,6 +70,9 @@ export async function saveApplicationPdfToDrive(
     status: application.status,
     appliedAt: application.applied_at,
     testimonial: application.testimonial,
+    details: application,
+    payment: payment || undefined,
+    pictureConsent: application.picture_consent || "",
   });
   const admins = await listAdminEmails();
   const uploaded = await uploadToDrive(buffer, fileName, "application/pdf", {
@@ -100,5 +104,55 @@ export async function saveApplicationPdfToDrive(
     driveFileId: uploaded.id,
     driveUrl: uploaded.url,
     metadataSaved,
+  };
+}
+
+/**
+ * Regenerate a corrected application PDF only when app-data already records a
+ * saved Drive PDF. If there is no saved document, return without uploading.
+ * Drive's update operation preserves the existing file ID, permissions, and
+ * folder, so admins and the student keep the same document link.
+ */
+export async function regenerateApplicationPdfInDrive(input: {
+  application: Application;
+  passer: Passer;
+  program?: Program;
+  payment?: Payment | null;
+}): Promise<{
+  status: "replaced" | "not_saved";
+  previewUrl: string;
+  driveFileId?: string;
+  driveUrl?: string;
+}> {
+  const { application, passer, program, payment } = input;
+  const previewUrl = applicationPdfPreviewUrl(application.application_id);
+  const existing = await getApplicationDocument(application.application_id);
+  if (!existing) return { status: "not_saved", previewUrl };
+
+  const buffer = await buildMembershipApplicationPdf({
+    applicationId: application.application_id,
+    fullName: passer.full_name,
+    email: passer.email,
+    programCode: application.program_code,
+    programName: program?.display_name,
+    batch: application.batch || passer.batch,
+    status: application.status,
+    appliedAt: application.applied_at,
+    testimonial: application.testimonial,
+    details: application,
+    payment: payment || undefined,
+    pictureConsent: application.picture_consent || "",
+  });
+  const replaced = await replaceDriveFile(
+    existing.drive_file_id,
+    buffer,
+    existing.file_name || membershipPdfFileName(application.application_id),
+    "application/pdf",
+  );
+  return {
+    status: "replaced",
+    previewUrl,
+    driveFileId: existing.drive_file_id,
+    driveUrl: existing.file_url || replaced.url,
   };
 }

@@ -10,6 +10,8 @@ export default function ProgramsEditor({ initial }: { initial: Program[] }) {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState("");
+  const [logoFile, setLogoFile] = useState<File | null>(null);
+  const [logoBusy, setLogoBusy] = useState(false);
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   const selectedIndex = rows.findIndex((program) => program.code === activeCode);
@@ -27,6 +29,7 @@ export default function ProgramsEditor({ initial }: { initial: Program[] }) {
     setActiveCode(code);
     setMessage("");
     setError("");
+    setLogoFile(null);
   }
 
   function handleTabKeyDown(event: React.KeyboardEvent<HTMLButtonElement>, index: number) {
@@ -40,6 +43,48 @@ export default function ProgramsEditor({ initial }: { initial: Program[] }) {
     event.preventDefault();
     selectProgram(rows[nextIndex].code);
     tabRefs.current[nextIndex]?.focus();
+  }
+
+  async function uploadLogo() {
+    if (!activeProgram || !logoFile) {
+      setError("Choose a JPG or PNG partner logo first.");
+      return;
+    }
+    setLogoBusy(true);
+    setMessage("");
+    setError("");
+    try {
+      const form = new FormData();
+      form.set("code", activeProgram.code);
+      form.set("file", logoFile);
+      const response = await apiFetch("/api/programs/logo", {
+        method: "POST",
+        body: form,
+      });
+      const data = await response.json().catch(() => ({})) as {
+        error?: string;
+        logo?: { driveFileId: string; fileUrl: string; updatedAt: string };
+      };
+      if (!response.ok || !data.logo) {
+        throw new Error(data.error || "Could not upload logo.");
+      }
+      setRows((current) => current.map((program) =>
+        program.code === activeProgram.code
+          ? {
+              ...program,
+              logo_drive_file_id: data.logo!.driveFileId,
+              logo_file_url: data.logo!.fileUrl,
+              logo_updated_at: data.logo!.updatedAt,
+            }
+          : program,
+      ));
+      setLogoFile(null);
+      setMessage(`${activeProgram.code} partner logo uploaded and selected.`);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not upload logo.");
+    } finally {
+      setLogoBusy(false);
+    }
   }
 
   async function save(program: Program) {
@@ -150,6 +195,47 @@ export default function ProgramsEditor({ initial }: { initial: Program[] }) {
                   <span className="rounded-full border border-teal-200 bg-white px-3 py-1 text-xs font-semibold text-teal-700">
                     {activeProgram.code}
                   </span>
+                </div>
+              </div>
+
+              <div className="border-b border-slate-200 bg-white p-5 sm:p-6">
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+                  {activeProgram.logo_drive_file_id ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      key={activeProgram.logo_updated_at || activeProgram.logo_drive_file_id}
+                      src={`/api/programs/${encodeURIComponent(activeProgram.code)}/logo?v=${encodeURIComponent(activeProgram.logo_updated_at || "")}`}
+                      alt={`${activeProgram.display_name} partner logo`}
+                      className="h-20 w-20 shrink-0 rounded-xl border border-slate-200 bg-white object-contain p-2"
+                    />
+                  ) : (
+                    <span className="grid h-20 w-20 shrink-0 place-items-center rounded-xl border border-dashed border-slate-300 bg-slate-50 text-xs font-bold text-slate-400">
+                      {activeProgram.code}
+                    </span>
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <h3 className="text-sm font-semibold text-slate-800">Partner logo</h3>
+                    <p className="mt-1 text-xs leading-5 text-slate-500">
+                      Upload a JPG or PNG to store it in Google Drive and select it for this program. Bank, fee, and theme settings are unchanged.
+                    </p>
+                    <div className="mt-3 flex flex-wrap items-center gap-2">
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/png"
+                        onChange={(event) => setLogoFile(event.target.files?.[0] || null)}
+                        className="max-w-full text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:py-2 file:font-medium file:text-slate-700"
+                      />
+                      <button
+                        type="button"
+                        onClick={uploadLogo}
+                        disabled={logoBusy || !logoFile}
+                        className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                      >
+                        {logoBusy ? "Uploading..." : "Upload & select logo"}
+                      </button>
+                    </div>
+                    {logoFile && <p className="mt-2 break-all text-xs text-slate-500">Selected: {logoFile.name}</p>}
+                  </div>
                 </div>
               </div>
 

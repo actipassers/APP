@@ -17,15 +17,25 @@ import {
   ExamStatus,
   CorrectionScope,
   ReviewDecision,
+  PictureConsent,
 } from "../types";
 import {
   calculateRenewal,
   DEFAULT_RENEWAL_MONTHS,
   findMembershipForPasser,
+  isValidDateOnly,
 } from "../membership";
-import { getReviewTransition } from "../workflow";
+import { getReviewTransition, isDraftApplication, ownsApplication } from "../workflow";
 import { hashPassword, verifyPassword } from "../password";
 import { createWorkloadIdentityAuth } from "./workload-identity";
+import {
+  APPLICATION_DETAIL_KEYS,
+  emptyApplicationDetails,
+  normalizeApplicationDetails,
+  normalizePictureConsent,
+  type ApplicationDetailsPatch,
+  splitFullName,
+} from "../application-fields";
 
 const SHEET_ID = process.env.GOOGLE_SHEET_ID || "";
 const API_KEY = process.env.GOOGLE_SHEETS_API_KEY || "";
@@ -66,6 +76,11 @@ const HEADERS: Record<string, string[]> = {
     "account_name",
     "account_number",
     "fee",
+    // Append logo metadata without moving the existing bank/fee columns.
+    "logo_drive_file_id",
+    "logo_file_url",
+    "logo_updated_at",
+    "logo_updated_by",
   ],
   applications: [
     "application_id",
@@ -86,6 +101,14 @@ const HEADERS: Record<string, string[]> = {
     "tracking_status",
     "tracking_updated_at",
     "tracking_updated_by",
+    // Append the complete image-107 form after all legacy columns.
+    ...APPLICATION_DETAIL_KEYS,
+    "signature_drive_file_id",
+    "signature_file_url",
+    "signature_confirmed",
+    // Append student-controlled testimonial picture consent without moving
+    // any existing application columns.
+    "picture_consent",
   ],
   payments: [
     "payment_id",
@@ -99,6 +122,8 @@ const HEADERS: Record<string, string[]> = {
     "batch",
     "review_scope",
     "review_note",
+    "payment_date",
+    "payment_reference",
   ],
   admins: ["email", "role"],
   memberships: [
@@ -253,7 +278,7 @@ async function ensureHeaders(tab: string) {
   const sheets = client();
   const res = await sheets.spreadsheets.values.get({
     spreadsheetId: SHEET_ID,
-    range: `${tab}!A1:Z1`,
+    range: `${tab}!A1:${colLetter(headers.length - 1)}1`,
   });
   const existing = (res.data.values?.[0] || []).map((value) => String(value));
   // Google can return trailing empty cells; they are not header changes.
@@ -403,6 +428,10 @@ function toProgram(row: Row): Program {
     account_name: text(row.account_name),
     account_number: text(row.account_number),
     fee: rawFee && Number.isFinite(parsedFee) ? parsedFee : 350,
+    logo_drive_file_id: text(row.logo_drive_file_id).trim(),
+    logo_file_url: text(row.logo_file_url).trim(),
+    logo_updated_at: text(row.logo_updated_at),
+    logo_updated_by: text(row.logo_updated_by).toLowerCase(),
   };
 }
 
@@ -416,6 +445,13 @@ function toApplication(row: Row): Application {
     status: text(row.status).trim().toLowerCase() || "pending",
     applied_at: text(row.applied_at),
     testimonial: text(row.testimonial),
+    ...Object.fromEntries(
+      APPLICATION_DETAIL_KEYS.map((key) => [key, text(row[key])]),
+    ),
+    signature_drive_file_id: text(row.signature_drive_file_id).trim(),
+    signature_file_url: text(row.signature_file_url).trim(),
+    signature_confirmed: text(row.signature_confirmed).trim().toLowerCase() === "true",
+    picture_consent: normalizePictureConsent(row.picture_consent),
     review_scope: normalizeReviewScope(row.review_scope),
     review_note: text(row.review_note),
     reviewed_by: text(row.reviewed_by).toLowerCase(),
@@ -436,6 +472,8 @@ function toPayment(row: Row): Payment {
     batch: text(row.batch).trim(),
     drive_file_id: text(row.drive_file_id),
     file_url: text(row.file_url),
+    payment_date: text(row.payment_date).trim(),
+    payment_reference: text(row.payment_reference).trim(),
     status: text(row.status).trim().toLowerCase() || "pending",
     reviewed_by: text(row.reviewed_by).toLowerCase(),
     reviewed_at: text(row.reviewed_at),
@@ -820,6 +858,331 @@ export async function updatePasserName(
     note: reason || "Admin name correction",
   });
   return updated;
+}
+
+export type StudentRecordOverrideInput = {
+  passerId: string;
+  applicationId?: string;
+  adminEmail: string;
+  reason: string;
+  fullName?: string;
+  email?: string;
+  programCode?: string;
+  batch?: string;
+  testimonial?: string;
+  details?: ApplicationDetailsPatch;
+  paymentId?: string;
+  paymentDate?: string;
+  paymentReference?: string;
+};
+
+export type StudentRecordOverrideResult = {
+  passer: Passer;
+  application: Application | null;
+  payment: Payment | null;
+  membership: Membership | null;
+  previousPasser: Passer;
+  previousApplication: Application | null;
+  previousPayment: Payment | null;
+  previousMembership: Membership | null;
+  changed: boolean;
+  changedFields: string[];
+};
+
+type StudentOverrideChange = { field: string; before: string; after: string };
+
+/**
+ * Correct one student's related records without changing workflow state or the
+ * student's picture-posting consent. The caller supplies a stable passer ID and
+ * optionally an application/payment ID from the admin card, so this is never a
+ * bulk update across students.
+ */
+export async function overrideStudentRecord(
+  input: StudentRecordOverrideInput,
+): Promise<StudentRecordOverrideResult> {
+  const reason = text(input.reason).trim();
+  if (!reason || reason.length > 1000) {
+    throw new Error("A reason between 1 and 1000 characters is required.");
+  }
+  const adminEmail = text(input.adminEmail).trim().toLowerCase();
+  if (!adminEmail) throw new Error("Admin email is required.");
+
+  const [passerRows, applicationRows, paymentRows, membershipRows] = await Promise.all([
+    readTab(TABS.passers),
+    readTab(TABS.applications),
+    readTab(TABS.payments),
+    readTab(TABS.memberships),
+  ]);
+  const passerIndex = passerRows.findIndex((row) => text(row.passer_id) === input.passerId);
+  if (passerIndex < 0) throw new Error("Passer not found.");
+  const previousPasser = toPasser(passerRows[passerIndex]);
+
+  let applicationIndex = -1;
+  if (input.applicationId) {
+    applicationIndex = applicationRows.findIndex(
+      (row) => text(row.application_id) === input.applicationId,
+    );
+    if (applicationIndex < 0) throw new Error("Application not found.");
+  } else {
+    applicationIndex = applicationRows
+      .map((row, index) => ({ row, index }))
+      .filter(({ row }) => ownsApplication(toApplication(row), previousPasser))
+      .sort((a, b) => text(b.row.applied_at).localeCompare(text(a.row.applied_at)))[0]?.index ?? -1;
+  }
+  if (applicationIndex >= 0 && !ownsApplication(toApplication(applicationRows[applicationIndex]), previousPasser)) {
+    throw new Error("The application does not belong to this passer.");
+  }
+  const previousApplication = applicationIndex >= 0
+    ? toApplication(applicationRows[applicationIndex])
+    : null;
+
+  const ownPaymentIndexes = paymentRows
+    .map((row, index) => ({ row, index }))
+    .filter(({ row }) =>
+      previousApplication && text(row.application_id) === previousApplication.application_id,
+    )
+    .map(({ index }) => index);
+  let paymentIndex = input.paymentId
+    ? paymentRows.findIndex((row) => text(row.payment_id) === input.paymentId)
+    : ownPaymentIndexes[ownPaymentIndexes.length - 1] ?? -1;
+  if (input.paymentId && paymentIndex < 0) throw new Error("Payment not found.");
+  if (paymentIndex >= 0 && (!previousApplication || toPayment(paymentRows[paymentIndex]).application_id !== previousApplication.application_id)) {
+    throw new Error("The payment does not belong to this application.");
+  }
+  const previousPayment = paymentIndex >= 0 ? toPayment(paymentRows[paymentIndex]) : null;
+
+  const membershipIndex = membershipRows.findIndex((row) =>
+    findMembershipForPasser([toMembership(row)], previousPasser) !== null,
+  );
+  const previousMembership = membershipIndex >= 0 ? toMembership(membershipRows[membershipIndex]) : null;
+
+  if (
+    input.details &&
+    Object.prototype.hasOwnProperty.call(input.details, "picture_consent")
+  ) {
+    throw new Error("Picture posting consent is controlled by the student.");
+  }
+  const normalized = normalizeApplicationDetails({
+    ...(input.details || {}),
+    ...(input.testimonial === undefined ? {} : { testimonial: input.testimonial }),
+  });
+  if (normalized.error) throw new Error(normalized.error);
+  const details: ApplicationDetailsPatch = { ...normalized.details };
+  if (!previousApplication && (normalized.testimonial !== undefined || Object.keys(details).length > 0)) {
+    throw new Error("An application is required for application or payment corrections.");
+  }
+
+  const hasNameDetail = ["first_name", "middle_name", "last_name"].some(
+    (key) => details[key as keyof ApplicationDetailsPatch] !== undefined,
+  );
+  let nextFullName = input.fullName === undefined
+    ? previousPasser.full_name
+    : text(input.fullName).trim().replace(/\s+/g, " ");
+  if (input.fullName === undefined && previousApplication && hasNameDetail) {
+    nextFullName = [
+      details.first_name ?? previousApplication.first_name ?? "",
+      details.middle_name ?? previousApplication.middle_name ?? "",
+      details.last_name ?? previousApplication.last_name ?? "",
+    ].map((part) => part.trim()).filter(Boolean).join(" ");
+  }
+  if (
+    nextFullName.length < 2 || nextFullName.length > 200 ||
+    /[\u0000-\u001f\u007f]/.test(nextFullName)
+  ) {
+    throw new Error("Enter a valid full name between 2 and 200 characters.");
+  }
+  if (previousApplication && (input.fullName !== undefined || hasNameDetail)) {
+    const names = splitFullName(nextFullName);
+    if (
+      names.firstName.length > 100 || names.middleName.length > 100 ||
+      names.lastName.length > 100
+    ) {
+      throw new Error("Each application name field must be 100 characters or fewer.");
+    }
+    details.first_name = names.firstName;
+    details.middle_name = names.middleName;
+    details.last_name = names.lastName;
+  }
+
+  const nextEmail = input.email === undefined
+    ? previousPasser.email
+    : text(input.email).trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(nextEmail) || nextEmail.length > 254) {
+    throw new Error("Enter a valid email address.");
+  }
+  if (nextEmail !== previousPasser.email && passerRows.some((row, index) =>
+    index !== passerIndex && text(row.email).trim().toLowerCase() === nextEmail,
+  )) {
+    throw new Error("Another passer already uses that email address.");
+  }
+
+  const nextProgramCode = input.programCode === undefined
+    ? previousPasser.program_code
+    : text(input.programCode).trim().toUpperCase();
+  if (nextProgramCode !== previousPasser.program_code) {
+    const programs = await getPrograms();
+    if (!programs.some((program) => program.code.toUpperCase() === nextProgramCode)) {
+      throw new Error("Choose a valid program.");
+    }
+  }
+  const nextBatch = input.batch === undefined
+    ? previousPasser.batch
+    : text(input.batch).trim().replace(/\s+/g, " ");
+  if (nextBatch.length > 100 || /[\u0000-\u001f\u007f/\\]/.test(nextBatch)) {
+    throw new Error("Batch must be a single valid folder name of 100 characters or fewer.");
+  }
+
+  const paymentDate = input.paymentDate === undefined
+    ? previousPayment?.payment_date || ""
+    : text(input.paymentDate).trim();
+  if (paymentDate && !isValidDateOnly(paymentDate)) {
+    throw new Error("Enter a valid payment date.");
+  }
+  const paymentReference = input.paymentReference === undefined
+    ? previousPayment?.payment_reference || ""
+    : text(input.paymentReference).trim();
+  if (paymentReference.length > 200 || /[\u0000-\u001f\u007f]/.test(paymentReference)) {
+    throw new Error("Enter a valid payment reference.");
+  }
+  if ((input.paymentDate !== undefined || input.paymentReference !== undefined || input.paymentId) && !previousPayment) {
+    throw new Error("Upload proof of payment before correcting payment details.");
+  }
+
+  const nextPasser: Passer = {
+    ...previousPasser,
+    full_name: nextFullName,
+    email: nextEmail,
+    program_code: nextProgramCode,
+    batch: nextBatch,
+  };
+  const nextApplication: Application | null = previousApplication
+    ? {
+        ...previousApplication,
+        email: input.email === undefined ? previousApplication.email : nextEmail,
+        program_code: input.programCode === undefined ? previousApplication.program_code : nextProgramCode,
+        batch: input.batch === undefined ? previousApplication.batch : nextBatch,
+        testimonial: normalized.testimonial === undefined
+          ? previousApplication.testimonial
+          : normalized.testimonial.trim(),
+        ...Object.fromEntries(APPLICATION_DETAIL_KEYS.map((key) => [
+          key,
+          details[key] === undefined ? previousApplication[key] || "" : details[key]!.trim(),
+        ])),
+      }
+    : null;
+  if (nextApplication && !nextApplication.testimonial.trim() && isDraftApplication(nextApplication)) {
+    throw new Error("The required testimonial cannot be blank while the guided application is a draft.");
+  }
+  const nextPayment: Payment | null = previousPayment
+    ? {
+        ...previousPayment,
+        email: input.email === undefined ? previousPayment.email : nextEmail,
+        batch: input.batch === undefined ? previousPayment.batch : nextBatch,
+        payment_date: paymentDate,
+        payment_reference: paymentReference,
+      }
+    : null;
+  const nextMembership: Membership | null = previousMembership
+    ? {
+        ...previousMembership,
+        email: input.email === undefined ? previousMembership.email : nextEmail,
+        program_code: input.programCode === undefined ? previousMembership.program_code : nextProgramCode,
+      }
+    : null;
+
+  const changes: StudentOverrideChange[] = [];
+  const compare = (field: string, before: unknown, after: unknown) => {
+    const oldValue = before == null ? "" : String(before);
+    const newValue = after == null ? "" : String(after);
+    if (oldValue !== newValue) changes.push({ field, before: oldValue, after: newValue });
+  };
+  compare("passer.full_name", previousPasser.full_name, nextPasser.full_name);
+  compare("passer.email", previousPasser.email, nextPasser.email);
+  compare("passer.program_code", previousPasser.program_code, nextPasser.program_code);
+  compare("passer.batch", previousPasser.batch, nextPasser.batch);
+  if (previousApplication && nextApplication) {
+    compare("application.email", previousApplication.email, nextApplication.email);
+    compare("application.program_code", previousApplication.program_code, nextApplication.program_code);
+    compare("application.batch", previousApplication.batch, nextApplication.batch);
+    compare("application.testimonial", previousApplication.testimonial, nextApplication.testimonial);
+    for (const key of APPLICATION_DETAIL_KEYS) {
+      compare(`application.${key}`, previousApplication[key], nextApplication[key]);
+    }
+  }
+  if (previousPayment && nextPayment) {
+    compare("payment.email", previousPayment.email, nextPayment.email);
+    compare("payment.batch", previousPayment.batch, nextPayment.batch);
+    compare("payment.payment_date", previousPayment.payment_date, nextPayment.payment_date);
+    compare("payment.payment_reference", previousPayment.payment_reference, nextPayment.payment_reference);
+  }
+  if (previousMembership && nextMembership) {
+    compare("membership.email", previousMembership.email, nextMembership.email);
+    compare("membership.program_code", previousMembership.program_code, nextMembership.program_code);
+  }
+  const changed = changes.length > 0;
+  if (changed && nextMembership && previousMembership) {
+    nextMembership.updated_at = new Date().toISOString();
+  }
+
+  const updates: { tab: string; row: number; values: string[] }[] = [];
+  if (changes.some((change) => change.field.startsWith("passer."))) {
+    updates.push({
+      tab: TABS.passers,
+      row: passerIndex + 2,
+      values: HEADERS.passers.map((header) => text(nextPasser[header as keyof Passer])),
+    });
+  }
+  if (changes.some((change) => change.field.startsWith("application."))) {
+    updates.push({
+      tab: TABS.applications,
+      row: applicationIndex + 2,
+      values: applicationRow(nextApplication!),
+    });
+  }
+  if (changes.some((change) => change.field.startsWith("payment."))) {
+    updates.push({
+      tab: TABS.payments,
+      row: paymentIndex + 2,
+      values: paymentRow(nextPayment!),
+    });
+  }
+  if (changes.some((change) => change.field.startsWith("membership."))) {
+    updates.push({
+      tab: TABS.memberships,
+      row: membershipIndex + 2,
+      values: membershipRow(nextMembership!),
+    });
+  }
+  if (updates.length) await updateRows(updates);
+
+  if (changed) {
+    const oldValue = changes.map((change) => `${change.field}: ${change.before || "(blank)"}`).join("\n");
+    const newValue = changes.map((change) => `${change.field}: ${change.after || "(blank)"}`).join("\n");
+    await writeActivityLog({
+      entity_type: previousApplication ? "application" : "passer",
+      entity_id: previousApplication?.application_id || previousPasser.passer_id,
+      passer_id: previousPasser.passer_id,
+      email: previousPasser.email,
+      actor_email: adminEmail,
+      action: previousApplication ? "application.admin_overridden" : "passer.admin_overridden",
+      old_value: oldValue,
+      new_value: newValue,
+      note: reason,
+    });
+  }
+
+  return {
+    passer: nextPasser,
+    application: nextApplication,
+    payment: nextPayment,
+    membership: nextMembership,
+    previousPasser,
+    previousApplication,
+    previousPayment,
+    previousMembership,
+    changed,
+    changedFields: changes.map((change) => change.field),
+  };
 }
 
 export async function listPassers(): Promise<Passer[]> {
@@ -1391,16 +1754,9 @@ export async function isAdminEmail(email: string): Promise<boolean> {
 
 // ---------- Programs ----------
 function programRow(program: Program): string[] {
-  return [
-    program.code,
-    program.display_name,
-    program.heading_label,
-    program.theme_color,
-    program.bank_name,
-    program.account_name,
-    program.account_number,
-    String(program.fee),
-  ];
+  return HEADERS.programs.map((header) =>
+    text(program[header as keyof Program]),
+  );
 }
 
 export async function getPrograms(): Promise<Program[]> {
@@ -1467,6 +1823,12 @@ export async function addApplication(a: {
   program_code: string;
   batch?: string;
   testimonial?: string;
+  details?: ApplicationDetailsPatch;
+  signature?: { id: string; url: string };
+  signatureConfirmed?: boolean;
+  pictureConsent?: PictureConsent;
+  /** Internal guided-onboarding draft; legacy callers remain pending applications. */
+  draft?: boolean;
 }): Promise<Application> {
   const rec: Application = {
     application_id: `A_${randomUUID().replaceAll("-", "").slice(0, 12)}`,
@@ -1474,10 +1836,19 @@ export async function addApplication(a: {
     email: a.email.toLowerCase(),
     program_code: a.program_code.toUpperCase(),
     batch: String(a.batch || "").trim(),
-    status: "pending",
+    status: a.draft ? "draft" : "pending",
     applied_at: new Date().toISOString(),
     testimonial: a.testimonial || "",
+    picture_consent: normalizePictureConsent(a.pictureConsent),
+    ...emptyApplicationDetails(),
+    signature_drive_file_id: a.signature?.id || "",
+    signature_file_url: a.signature?.url || "",
+    signature_confirmed: a.signatureConfirmed === true,
   };
+  for (const key of APPLICATION_DETAIL_KEYS) {
+    const value = a.details?.[key];
+    if (typeof value === "string") rec[key] = value.trim();
+  }
   await appendRows(TABS.applications, [applicationRow(rec)]);
   await writeActivityLog({
     entity_type: "application",
@@ -1485,18 +1856,70 @@ export async function addApplication(a: {
     passer_id: rec.passer_id,
     email: rec.email,
     actor_email: rec.email,
-    action: "application.submitted",
+    action: a.draft ? "application.draft_created" : "application.submitted",
     new_value: rec.status,
-    note: "Membership application submitted",
+    note: a.draft
+      ? "Testimonial and picture consent saved; proof of payment is next"
+      : "Membership application submitted",
     created_at: rec.applied_at,
   });
   return rec;
 }
 
-/** Update the editable testimonial without creating a duplicate application. */
-export async function updateApplicationTestimonial(
+/** Update only the guided testimonial step while the application is still a draft. */
+export async function updateApplicationDraft(
   applicationId: string,
-  testimonial: string,
+  input: { testimonial: string; pictureConsent: PictureConsent },
+  actorEmail: string,
+): Promise<Application> {
+  const rows = await readTab(TABS.applications);
+  const idx = rows.findIndex(
+    (row) => text(row.application_id) === applicationId,
+  );
+  if (idx < 0) throw new Error("Application draft not found.");
+  const previous = toApplication(rows[idx]);
+  if (previous.status.trim().toLowerCase() !== "draft") {
+    throw new Error("This application has already been submitted.");
+  }
+  const testimonial = text(input.testimonial).trim();
+  if (!testimonial || testimonial.length > 2000) {
+    throw new Error("Enter a testimonial between 1 and 2000 characters.");
+  }
+  if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(testimonial)) {
+    throw new Error("Testimonial contains invalid characters.");
+  }
+  const pictureConsent = normalizePictureConsent(input.pictureConsent);
+  if (!pictureConsent) throw new Error("Picture posting consent must be YES or NO.");
+  const updated: Application = {
+    ...previous,
+    testimonial,
+    picture_consent: pictureConsent,
+  };
+  await updateRow(TABS.applications, idx + 2, applicationRow(updated));
+  await writeActivityLog({
+    entity_type: "application",
+    entity_id: applicationId,
+    passer_id: previous.passer_id,
+    email: previous.email,
+    actor_email: actorEmail,
+    action: "application.draft_updated",
+    old_value: previous.testimonial,
+    new_value: updated.testimonial,
+    note: "Guided testimonial and picture consent updated; application remains a draft",
+  });
+  return updated;
+}
+
+/** Update only editable application data without creating a duplicate row. */
+export async function updateApplicationDetails(
+  applicationId: string,
+  input: {
+    testimonial?: string;
+    details?: ApplicationDetailsPatch;
+    signature?: { id: string; url: string };
+    signatureConfirmed?: boolean;
+    pictureConsent?: PictureConsent;
+  },
   actorEmail: string,
 ): Promise<Application> {
   const rows = await readTab(TABS.applications);
@@ -1507,10 +1930,32 @@ export async function updateApplicationTestimonial(
   const previous = toApplication(rows[idx]);
   const updated: Application = {
     ...previous,
-    testimonial: text(testimonial).trim().slice(0, 2000),
+    testimonial: input.testimonial === undefined
+      ? previous.testimonial
+      : text(input.testimonial).trim().slice(0, 2000),
     // A new proof upload will move this back to submitted.
     status: "pending",
   };
+  for (const key of APPLICATION_DETAIL_KEYS) {
+    const value = input.details?.[key];
+    if (typeof value === "string") updated[key] = value.trim();
+  }
+  if (input.signature) {
+    updated.signature_drive_file_id = input.signature.id;
+    updated.signature_file_url = input.signature.url;
+  }
+  if (input.signatureConfirmed !== undefined) {
+    updated.signature_confirmed = input.signatureConfirmed;
+  }
+  if (input.pictureConsent !== undefined) {
+    updated.picture_consent = input.pictureConsent;
+  }
+  if (
+    previous.status.trim().toLowerCase() === "draft" &&
+    (!updated.testimonial.trim() || !normalizePictureConsent(updated.picture_consent))
+  ) {
+    throw new Error("Complete the required testimonial and YES/NO picture consent before submitting.");
+  }
   await updateRow(TABS.applications, idx + 2, applicationRow(updated));
   await writeActivityLog({
     entity_type: "application",
@@ -1518,16 +1963,35 @@ export async function updateApplicationTestimonial(
     passer_id: previous.passer_id,
     email: previous.email,
     actor_email: actorEmail,
-    action: previous.status.toLowerCase() === "rejected"
-      ? "application.resubmitted"
-      : "application.updated",
+    action: previous.status.toLowerCase() === "draft"
+      ? "application.submitted"
+      : previous.status.toLowerCase() === "rejected"
+        ? "application.resubmitted"
+        : "application.updated",
     old_value: previous.status,
     new_value: updated.status,
-    note: previous.status.toLowerCase() === "rejected"
-      ? "Application corrections resubmitted; ready for admin review"
-      : "Testimonial updated; ready for proof review",
+    note: previous.status.toLowerCase() === "draft"
+      ? "Guided application finalized after proof of payment"
+      : previous.status.toLowerCase() === "rejected"
+        ? "Application corrections resubmitted; ready for admin review"
+        : input.testimonial !== undefined && !input.details && !input.signature
+          ? "Testimonial updated; ready for proof review"
+          : "Application details updated; ready for admin review",
   });
   return updated;
+}
+
+/** Backwards-compatible wrapper for older testimonial-only clients. */
+export async function updateApplicationTestimonial(
+  applicationId: string,
+  testimonial: string,
+  actorEmail: string,
+): Promise<Application> {
+  return updateApplicationDetails(
+    applicationId,
+    { testimonial },
+    actorEmail,
+  );
 }
 
 export type ApplicationTrackingUpdate = {
@@ -1574,6 +2038,9 @@ export async function updateApplicationTracking(
     throw new Error("Provide a tracking number, URL, or status.");
   }
   const previous = toApplication(rows[idx]);
+  if (previous.status.trim().toLowerCase() === "draft") {
+    throw new Error("Tracking is unavailable until the guided application is submitted.");
+  }
   const trackingNumber = input.trackingNumber === undefined
     ? previous.tracking_number || ""
     : cleanPageText(input.trackingNumber, 100);
@@ -1627,16 +2094,19 @@ export async function updateApplicationTracking(
 export async function setApplicationStatus(
   application_id: string,
   status: string,
+  preserveDraft = false,
 ) {
-  const idx = await rowIndexBy(
-    TABS.applications,
-    "application_id",
-    application_id,
+  const rows = await readTab(TABS.applications);
+  const idx = rows.findIndex(
+    (row) => text(row.application_id) === application_id,
   );
-  if (idx == null) return;
+  if (idx < 0) return;
+  if (preserveDraft && text(rows[idx].status).trim().toLowerCase() === "draft") {
+    return;
+  }
   await setCell(
     TABS.applications,
-    idx,
+    idx + 2,
     HEADERS.applications.indexOf("status"),
     status,
   );
@@ -1663,8 +2133,21 @@ export async function addPayment(p: {
   batch?: string;
   drive_file_id: string;
   file_url: string;
+  payment_date?: string;
+  payment_reference?: string;
   resubmission?: boolean;
 }): Promise<Payment> {
+  const applicationRows = await readTab(TABS.applications);
+  const applicationIndex = applicationRows.findIndex(
+    (row) => text(row.application_id) === p.application_id,
+  );
+  if (applicationIndex < 0) throw new Error("Application not found.");
+  const application = toApplication(applicationRows[applicationIndex]);
+  if (isDraftApplication(application)) {
+    if (!application.testimonial.trim() || !normalizePictureConsent(application.picture_consent)) {
+      throw new Error("Complete your testimonial and picture consent before uploading proof.");
+    }
+  }
   const rec: Payment = {
     payment_id: `PAY_${randomUUID().replaceAll("-", "").slice(0, 12)}`,
     application_id: p.application_id,
@@ -1672,12 +2155,14 @@ export async function addPayment(p: {
     batch: String(p.batch || "").trim(),
     drive_file_id: p.drive_file_id,
     file_url: p.file_url,
+    payment_date: String(p.payment_date || "").trim(),
+    payment_reference: String(p.payment_reference || "").trim(),
     status: "pending",
     reviewed_by: "",
     reviewed_at: "",
   };
   await appendRows(TABS.payments, [paymentRow(rec)]);
-  await setApplicationStatus(p.application_id, "submitted");
+  await setApplicationStatus(p.application_id, "submitted", true);
   const passer = p.passer_id ? null : await getPasserByEmail(p.email);
   await writeActivityLog({
     entity_type: "payment",
@@ -1757,6 +2242,9 @@ export async function reviewApplicationAndProof(input: {
       );
   if (applicationIndex < 0) throw new Error("Application not found.");
   const previousApplication = toApplication(applicationRows[applicationIndex]);
+  if (previousApplication.status.trim().toLowerCase() === "draft") {
+    throw new Error("The guided application is still a draft and is not ready for review.");
+  }
   if (requestedPayment && requestedPayment.application_id !== previousApplication.application_id) {
     throw new Error("The payment does not belong to this application.");
   }

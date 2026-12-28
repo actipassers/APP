@@ -504,6 +504,148 @@ async function main() {
   await sheets.deleteStudentPage(ordinaryPage.page_id, "admin@example.com");
   assert.strictEqual((await sheets.getPasserById("P3"))?.qr_token, "qr-3");
 
+  // Guided drafts accept their first proof without becoming submitted records.
+  const guidedPasserRow = tabs.passers.headers.map((header) => ({
+    passer_id: "P_guided",
+    program_code: "NCB",
+    full_name: "Guided Student",
+    email: "guided@example.com",
+    status: "imported",
+    qr_token: "qr-guided",
+    imported_at: "2026-12-26T00:00:00.000Z",
+    batch: "Batch 156",
+  }[header] || ""));
+  tabs.passers.rows.push(guidedPasserRow);
+  const guidedDraft = await sheets.addApplication({
+    passer_id: "P_guided",
+    email: "guided@example.com",
+    program_code: "NCB",
+    batch: "Batch 156",
+    testimonial: "Guided experience",
+    pictureConsent: "no",
+    draft: true,
+  });
+  const guidedProof = await sheets.addPayment({
+    application_id: guidedDraft.application_id,
+    passer_id: "P_guided",
+    email: "guided@example.com",
+    batch: "Batch 156",
+    drive_file_id: "drive-guided",
+    file_url: "https://drive.example/guided",
+  });
+  assert.strictEqual(guidedProof.status, "pending");
+  assert.strictEqual(
+    rowObject("applications", "application_id", guidedDraft.application_id).status,
+    "draft",
+    "proof collection must preserve the guided draft",
+  );
+  const incompleteDraft = await sheets.addApplication({
+    passer_id: "P_guided",
+    email: "guided@example.com",
+    program_code: "NCB",
+    batch: "Batch 156",
+    testimonial: "Missing consent",
+    draft: true,
+  });
+  await assert.rejects(
+    sheets.addPayment({
+      application_id: incompleteDraft.application_id,
+      passer_id: "P_guided",
+      email: "guided@example.com",
+      drive_file_id: "drive-incomplete",
+      file_url: "https://drive.example/incomplete",
+    }),
+    /picture consent/,
+  );
+
+  // Finalize that same draft, then correct all related records in one operation.
+  await sheets.updateApplicationDetails(guidedDraft.application_id, {
+    details: { course: "Before override" },
+    signatureConfirmed: true,
+  }, "guided@example.com");
+  tabs.memberships.rows.push(tabs.memberships.headers.map((header) => ({
+    membership_id: "M_guided",
+    passer_id: "P_guided",
+    email: "guided@example.com",
+    program_code: "NCB",
+    valid_from: "2026-01-01",
+    valid_until: "2028-01-01",
+    renewal_period_months: "24",
+    renewal_count: "0",
+    last_renewed_at: "",
+    created_at: "2026-01-01T00:00:00.000Z",
+    updated_at: "2026-01-01T00:00:00.000Z",
+    notes: "",
+  }[header] || "")));
+  const auditBeforeOverride = tabs.activity_logs.rows.length;
+  const overridden = await sheets.overrideStudentRecord({
+    passerId: "P_guided",
+    applicationId: guidedDraft.application_id,
+    paymentId: guidedProof.payment_id,
+    adminEmail: "admin@example.com",
+    reason: "Verified corrected student record",
+    fullName: "Corrected Student",
+    email: "corrected-guided@example.com",
+    programCode: "CFRS",
+    batch: "Batch 157",
+    testimonial: "Corrected testimonial",
+    details: { course: "Corrected course" },
+    paymentDate: "2026-12-25",
+    paymentReference: "REF-CORRECTED",
+  });
+  assert.strictEqual(overridden.changed, true);
+  assert.strictEqual(overridden.application.application_id, guidedDraft.application_id);
+  assert.strictEqual(overridden.application.status, "pending");
+  assert.strictEqual(overridden.application.picture_consent, "no");
+  assert.strictEqual(overridden.application.testimonial, "Corrected testimonial");
+  assert.strictEqual(overridden.application.course, "Corrected course");
+  assert.strictEqual(overridden.application.first_name, "Corrected");
+  assert.strictEqual(overridden.application.last_name, "Student");
+  assert.strictEqual(overridden.payment.payment_id, guidedProof.payment_id);
+  assert.strictEqual(overridden.payment.payment_date, "2026-12-25");
+  assert.strictEqual(overridden.payment.payment_reference, "REF-CORRECTED");
+  assert.strictEqual(overridden.payment.status, "pending");
+  assert.strictEqual(overridden.membership.membership_id, "M_guided");
+  assert.strictEqual(overridden.membership.program_code, "CFRS");
+  assert.strictEqual(overridden.membership.valid_until, "2028-01-01");
+  assert.strictEqual(rowObject("passers", "passer_id", "P_guided").full_name, "Corrected Student");
+  assert.strictEqual(rowObject("applications", "application_id", guidedDraft.application_id).course, "Corrected course");
+  assert.strictEqual(rowObject("payments", "payment_id", guidedProof.payment_id).payment_reference, "REF-CORRECTED");
+  assert.strictEqual(tabs.activity_logs.rows.length, auditBeforeOverride + 1);
+  const overrideAudit = tabs.activity_logs.rows[tabs.activity_logs.rows.length - 1];
+  assert.strictEqual(overrideAudit[tabs.activity_logs.headers.indexOf("action")], "application.admin_overridden");
+  assert.match(overrideAudit[tabs.activity_logs.headers.indexOf("note")], /Verified corrected student record/);
+  const splitNameOverride = await sheets.overrideStudentRecord({
+    passerId: "P_guided",
+    applicationId: guidedDraft.application_id,
+    adminEmail: "admin@example.com",
+    reason: "Corrected split name fields",
+    details: { first_name: "Split", middle_name: "", last_name: "Name" },
+  });
+  assert.strictEqual(splitNameOverride.passer.full_name, "Split Name");
+  assert.strictEqual(splitNameOverride.application.first_name, "Split");
+  assert.strictEqual(splitNameOverride.application.last_name, "Name");
+  await assert.rejects(
+    sheets.overrideStudentRecord({
+      passerId: "P_guided",
+      applicationId: guidedDraft.application_id,
+      adminEmail: "admin@example.com",
+      reason: "",
+      fullName: "Should Not Save",
+    }),
+    /reason/,
+  );
+  await assert.rejects(
+    sheets.overrideStudentRecord({
+      passerId: "P_guided",
+      applicationId: guidedDraft.application_id,
+      adminEmail: "admin@example.com",
+      reason: "Crafted consent change",
+      details: { picture_consent: "yes" },
+    }),
+    /controlled by the student/,
+  );
+
   console.log("Sheets workflow tests: all passed");
 }
 

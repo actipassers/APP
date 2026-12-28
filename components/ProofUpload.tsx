@@ -5,7 +5,13 @@ import { useRouter } from "next/navigation";
 import { apiFetch } from "@/lib/client-api";
 import Honeypot from "./Honeypot";
 
-export default function ProofUpload({ resubmission = false }: { resubmission?: boolean }) {
+export default function ProofUpload({
+  resubmission = false,
+  onContinue,
+}: {
+  resubmission?: boolean;
+  onContinue?: () => void;
+}) {
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
@@ -49,7 +55,11 @@ export default function ProofUpload({ resubmission = false }: { resubmission?: b
     return (
       <div className="rounded-xl bg-emerald-50 p-4 text-sm text-emerald-800" role="status">
         <p className="font-semibold">Proof uploaded for review.</p>
-        <p className="mt-1 leading-6">Your admin will review it and update your status here.</p>
+        <p className="mt-1 leading-6">
+          {onContinue
+            ? "Your proof is saved. Continue to the membership application; admin review follows submission."
+            : "Your admin will review it and update your status here."}
+        </p>
         {notificationStatus && (
           <p className="mt-2 text-xs">
             {notificationStatus === "sent"
@@ -59,6 +69,11 @@ export default function ProofUpload({ resubmission = false }: { resubmission?: b
                 : "Email notifications are not configured; your proof is saved on this dashboard."}
           </p>
         )}
+        {onContinue && (
+          <button type="button" onClick={onContinue} className="btn-primary mt-4 rounded-xl px-5 py-3 text-sm font-semibold">
+            Next: Edit Apply Membership form
+          </button>
+        )}
       </div>
     );
   }
@@ -66,6 +81,28 @@ export default function ProofUpload({ resubmission = false }: { resubmission?: b
   return (
     <form onSubmit={submit} className="space-y-4">
       <Honeypot />
+      <div className="grid gap-4 sm:grid-cols-2">
+        <label className="block text-sm font-medium text-slate-700">
+          Payment date
+          <input
+            type="date"
+            name="payment_date"
+            required
+            className="mt-2 w-full rounded-xl border border-slate-200 px-3 py-3 text-sm outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
+          />
+        </label>
+        <label className="block text-sm font-medium text-slate-700">
+          Payment reference
+          <input
+            type="text"
+            name="payment_reference"
+            required
+            maxLength={200}
+            placeholder="Reference or transaction number"
+            className="mt-2 w-full rounded-xl border border-slate-200 px-3 py-3 text-sm outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
+          />
+        </label>
+      </div>
       <div>
         <label htmlFor={resubmission ? "replacement-proof" : "proof"} className="block text-sm font-medium text-slate-700">
           {resubmission ? "Replacement proof of payment" : "Proof of payment"}

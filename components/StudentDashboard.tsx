@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import type {
   ActivityLog,
   Application,
@@ -17,13 +18,17 @@ import {
   canUploadProof,
   getApplicationWorkflowState,
   isApplicationApproved,
+  isDraftApplication,
   latestPaymentForApplication,
   type ApplicationWorkflowState,
 } from "@/lib/workflow";
 import { formatActivityAction, formatTimestamp } from "@/lib/format";
 import ApplyForm from "./ApplyForm";
+import ApplicationDetailsView from "./ApplicationDetailsView";
 import ApplicationPdfActions from "./ApplicationPdfActions";
 import Brand from "./Brand";
+import PaymentInstructions from "./PaymentInstructions";
+import MembershipOnboarding from "./MembershipOnboarding";
 import ProofUpload from "./ProofUpload";
 import SignOutButton from "./SignOutButton";
 import StatusBadge from "./StatusBadge";
@@ -97,6 +102,21 @@ export default function StudentDashboard({
     latestPayment?.status.toLowerCase() === "rejected" ||
     application?.status.toLowerCase() === "rejected";
   const documentPayments = [...payments].reverse();
+  const membershipIdUrl = application
+    ? `/api/applications/${encodeURIComponent(application.application_id)}/membership-id`
+    : "";
+
+  if (!application || isDraftApplication(application)) {
+    return (
+      <MembershipOnboarding
+        passer={passer}
+        program={program}
+        application={application}
+        payments={payments}
+        surveyUrl={surveyUrl}
+      />
+    );
+  }
 
   return (
     <main className="student-portal min-h-screen text-slate-800">
@@ -130,44 +150,20 @@ export default function StudentDashboard({
               </p>
               <p className="mt-1 break-all text-xs text-white/65">{passer.email}</p>
             </div>
-            <span className={`inline-flex w-fit rounded-full px-3 py-1.5 text-xs font-semibold ring-1 ring-inset ${workflowStyles[workflow]}`}>
-              {workflowLabels[workflow]}
-            </span>
-          </div>
-        </section>
-
-        <section className="mt-5 rounded-2xl border bg-white p-5 shadow-sm sm:p-6" aria-labelledby="validity-heading">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <h2 id="validity-heading" className="text-lg font-bold text-slate-900">Membership validity</h2>
-              <p className="mt-1 text-sm text-slate-500">Dates use the Philippines calendar.</p>
+            <div className="flex flex-wrap items-center gap-3">
+              {program?.logo_drive_file_id && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={`/api/programs/${encodeURIComponent(program.code)}/logo?v=${encodeURIComponent(program.logo_updated_at || "")}`}
+                  alt={`${program.display_name} partner logo`}
+                  className="h-14 w-14 rounded-xl border border-white/30 bg-white object-contain p-1"
+                />
+              )}
+              <span className={`inline-flex w-fit rounded-full px-3 py-1.5 text-xs font-semibold ring-1 ring-inset ${workflowStyles[workflow]}`}>
+                {workflowLabels[workflow]}
+              </span>
             </div>
-            <StatusBadge status={membershipInfo.label} />
           </div>
-          {membership ? (
-            <dl className="mt-5 grid grid-cols-2 gap-4 sm:grid-cols-4">
-              <ValidityDetail label="Valid from" value={formatMembershipDate(membership.valid_from)} />
-              <ValidityDetail label="Valid until" value={formatMembershipDate(membership.valid_until)} />
-              <ValidityDetail label="Renewals" value={String(membership.renewal_count)} />
-              <ValidityDetail
-                label="Time remaining"
-                value={membershipInfo.daysRemaining === null
-                  ? "Not set"
-                  : membershipInfo.daysRemaining < 0
-                    ? `${Math.abs(membershipInfo.daysRemaining)} days overdue`
-                    : `${membershipInfo.daysRemaining} days left`}
-              />
-            </dl>
-          ) : (
-            <p className="mt-4 rounded-xl bg-slate-50 p-4 text-sm leading-6 text-slate-600">
-              No validity dates yet. Your administrator will issue your membership after review.
-            </p>
-          )}
-          {membershipInfo.needsRenewal && membership && (
-            <p className="mt-4 rounded-xl bg-amber-50 p-3 text-sm leading-6 text-amber-800">
-              Your membership needs renewal. Please contact your program administrator for the next step.
-            </p>
-          )}
         </section>
 
         {application && (trackingNumber || trackingStatus || trackingUrl) && (
@@ -223,21 +219,43 @@ export default function StudentDashboard({
           <ol className="mt-4 grid gap-3 sm:grid-cols-3">
             <StepCard
               number={1}
-              title="Apply"
-              description={application ? "Application submitted" : "Tell us about your experience"}
+              title="Application details"
+              description={application ? "Application submitted" : "Complete your membership application"}
               done={Boolean(application)}
             />
             <StepCard
               number={2}
-              title="Upload proof"
+              title="Proof of payment"
               description={latestPayment?.status === "pending" ? "Waiting for admin review" : resubmission ? "Replacement needed" : "Secure Drive upload"}
               done={approved || Boolean(latestPayment && latestPayment.status.toLowerCase() !== "rejected")}
             />
             <StepCard
               number={3}
-              title="Review & ID"
-              description={approved || membershipInfo.isActive ? "Membership approved" : "Admin review and issuance"}
+              title="Submit & review"
+              description={approved || membershipInfo.isActive ? "Membership approved" : "Submit, review, and receive your ID"}
               done={approved || membershipInfo.isActive}
+              action={
+                !application || canEdit ? (
+                  <button
+                    type="submit"
+                    form="membership-application-form"
+                    className="btn-primary mt-3 w-full rounded-lg px-3 py-2 text-xs font-semibold disabled:opacity-50"
+                  >
+                    {application ? "Save Membership Application" : "Submit Membership Application"}
+                  </button>
+                ) : approved && membershipIdUrl ? (
+                  <a
+                    href={membershipIdUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="mt-3 inline-flex rounded-lg border border-emerald-200 px-3 py-2 text-xs font-semibold text-emerald-700"
+                  >
+                    View membership ID ↗
+                  </a>
+                ) : (
+                  <span className="mt-3 block text-xs text-slate-400">Awaiting admin review</span>
+                )
+              }
             />
           </ol>
         </section>
@@ -250,25 +268,32 @@ export default function StudentDashboard({
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <h2 id="application-heading" className="text-lg font-bold text-slate-900">1. Application</h2>
-                <p className="mt-1 text-sm text-slate-500">Your testimonial and submission status.</p>
+                <p className="mt-1 text-sm text-slate-500">Your complete application and submission status.</p>
               </div>
               <StatusBadge status={application?.status || "not started"} />
             </div>
             <div className="mt-5">
               {!application ? (
-                <ApplyForm surveyUrl={surveyUrl} />
+                <ApplyForm
+                  surveyUrl={surveyUrl}
+                  initialEmail={passer.email}
+                  program={program}
+                  submitButtonInJourney
+                />
               ) : canEdit ? (
                 <ApplyForm
                   surveyUrl={surveyUrl}
+                  application={application}
+                  initialEmail={passer.email}
                   initialTestimonial={application.testimonial}
+                  program={program}
                   editing
+                  consentEditable={Boolean(application.picture_consent)}
+                  submitButtonInJourney
                 />
               ) : (
                 <div>
-                  <h3 className="text-sm font-semibold text-slate-700">Testimonial</h3>
-                  <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-600">
-                    {application.testimonial || "No testimonial provided."}
-                  </p>
+                  <ApplicationDetailsView application={application} compact />
                   {workflow === "awaiting_review" && (
                     <p className="mt-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-800">
                       Your application is under review. You can edit it after the admin decision if changes are needed.
@@ -295,12 +320,20 @@ export default function StudentDashboard({
               {latestPayment && <StatusBadge status={latestPayment.status} />}
             </div>
             <div className="mt-5">
+              <PaymentInstructions program={program} payment={latestPayment} />
+            </div>
+            <div className="mt-5">
               {!application ? (
                 <EmptyNote>Apply for membership first, then upload your proof here.</EmptyNote>
               ) : approved ? (
                 <div className="rounded-xl bg-emerald-50 p-4 text-sm text-emerald-800">
                   <p className="font-semibold">Your proof has been approved.</p>
-                  <p className="mt-1 leading-6">Your membership status and validity are shown above.</p>
+                  <p className="mt-1 leading-6">Your membership status and validity are shown below.</p>
+                  {membershipIdUrl && (
+                    <a href={membershipIdUrl} target="_blank" rel="noreferrer" className="mt-3 inline-block text-xs font-semibold text-emerald-800 underline">
+                      View membership ID ↗
+                    </a>
+                  )}
                 </div>
               ) : latestPayment?.status.toLowerCase() === "pending" ? (
                 <EmptyNote tone="amber">
@@ -355,6 +388,11 @@ export default function StudentDashboard({
                           ? `Submitted ${formatTimestamp(submission.created_at)}`
                           : "Submission date not recorded"}
                     </p>
+                    {(payment.payment_date || payment.payment_reference) && (
+                      <p className="mt-2 text-xs leading-5 text-slate-600">
+                        Payment date: {payment.payment_date || "Not provided"} · Reference: {payment.payment_reference || "Not provided"}
+                      </p>
+                    )}
                     {review?.note && <p className="mt-2 text-xs leading-5 text-slate-600">{review.note}</p>}
                     {payment.drive_file_id && (
                       <a
@@ -429,6 +467,40 @@ export default function StudentDashboard({
             </Link>
           </section>
         )}
+
+        <section className="mt-5 rounded-2xl border bg-white p-5 shadow-sm sm:p-6" aria-labelledby="validity-heading">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 id="validity-heading" className="text-lg font-bold text-slate-900">Membership validity</h2>
+              <p className="mt-1 text-sm text-slate-500">Dates use the Philippines calendar.</p>
+            </div>
+            <StatusBadge status={membershipInfo.label} />
+          </div>
+          {membership ? (
+            <dl className="mt-5 grid grid-cols-2 gap-4 sm:grid-cols-4">
+              <ValidityDetail label="Valid from" value={formatMembershipDate(membership.valid_from)} />
+              <ValidityDetail label="Valid until" value={formatMembershipDate(membership.valid_until)} />
+              <ValidityDetail label="Renewals" value={String(membership.renewal_count)} />
+              <ValidityDetail
+                label="Time remaining"
+                value={membershipInfo.daysRemaining === null
+                  ? "Not set"
+                  : membershipInfo.daysRemaining < 0
+                    ? `${Math.abs(membershipInfo.daysRemaining)} days overdue`
+                    : `${membershipInfo.daysRemaining} days left`}
+              />
+            </dl>
+          ) : (
+            <p className="mt-4 rounded-xl bg-slate-50 p-4 text-sm leading-6 text-slate-600">
+              No validity dates yet. Your administrator will issue your membership after review.
+            </p>
+          )}
+          {membershipInfo.needsRenewal && membership && (
+            <p className="mt-4 rounded-xl bg-amber-50 p-3 text-sm leading-6 text-amber-800">
+              Your membership needs renewal. Please contact your program administrator for the next step.
+            </p>
+          )}
+        </section>
       </div>
     </main>
   );
@@ -458,14 +530,16 @@ function StepCard({
   title,
   description,
   done,
+  action,
 }: {
   number: number;
   title: string;
   description: string;
   done: boolean;
+  action?: ReactNode;
 }) {
   return (
-    <li className={`rounded-xl border p-4 ${done ? "border-emerald-200 bg-emerald-50/60" : "bg-slate-50"}`}>
+    <li className={`rounded-xl border p-4 ${done ? "border-emerald-200 bg-emerald-50/60" : "border-slate-200 bg-slate-50"}`}>
       <div className="flex items-center gap-3">
         <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full text-xs font-bold ${done ? "bg-emerald-600 text-white" : "bg-slate-200 text-slate-600"}`}>
           {done ? "✓" : number}
@@ -475,6 +549,7 @@ function StepCard({
           <p className="mt-0.5 text-xs leading-5 text-slate-500">{description}</p>
         </div>
       </div>
+      {action}
     </li>
   );
 }

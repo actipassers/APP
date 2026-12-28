@@ -51,6 +51,8 @@ export interface ProofDriveOptions {
   viewerEmails?: string[];
   /** Optional separate destination; never falls back to a member Sheet. */
   rootFolderId?: string;
+  /** Public read access is reserved for non-sensitive partner logo assets. */
+  public?: boolean;
 }
 
 export async function uploadToDrive(
@@ -117,12 +119,49 @@ export async function uploadToDrive(
         .catch(() => undefined),
     ),
   );
+  if (options.public) {
+    // Logos are public program assets. Proofs and signatures never set this
+    // flag and remain shared only with their owner and administrators.
+    await drive.permissions
+      .create({
+        fileId: id,
+        requestBody: { type: "anyone", role: "reader" },
+        fields: "id",
+      })
+      .catch(() => undefined);
+  }
 
   return {
     id,
     url:
       res.data.webViewLink ||
       `https://drive.google.com/file/d/${id}/view?usp=sharing`,
+  };
+}
+
+/**
+ * Replace the contents of an existing private Drive file in place. Permissions
+ * and folder placement are intentionally preserved; this never creates a new
+ * proof, signature, or application PDF.
+ */
+export async function replaceDriveFile(
+  fileId: string,
+  file: Buffer,
+  name: string,
+  mime: string,
+): Promise<{ id: string; url: string }> {
+  if (!fileId.trim()) throw new Error("Drive file ID is required.");
+  const drive = google.drive({ version: "v3", auth: getGoogleAuth() });
+  const res = await drive.files.update({
+    fileId,
+    requestBody: { name: name.trim() },
+    media: { mimeType: mime, body: file },
+    fields: "id,webViewLink",
+  });
+  const id = res.data.id || fileId;
+  return {
+    id,
+    url: res.data.webViewLink || `https://drive.google.com/file/d/${id}/view?usp=sharing`,
   };
 }
 

@@ -1,4 +1,5 @@
 export type Role = "passer" | "admin" | null;
+export type PictureConsent = "yes" | "no";
 
 export interface Program {
   code: string;
@@ -9,6 +10,11 @@ export interface Program {
   account_name: string;
   account_number: string;
   fee: number;
+  /** Drive-backed partner logo selected by an administrator for this program. */
+  logo_drive_file_id?: string;
+  logo_file_url?: string;
+  logo_updated_at?: string;
+  logo_updated_by?: string;
 }
 
 export interface Passer {
@@ -34,6 +40,35 @@ export interface Application {
   status: string;
   applied_at: string;
   testimonial: string;
+  /** Optional detail columns keep legacy testimonial-only Sheet rows valid. */
+  first_name?: string;
+  middle_name?: string;
+  last_name?: string;
+  profession_title?: string;
+  mailing_address?: string;
+  postal_code?: string;
+  date_of_birth?: string;
+  gender?: string;
+  civil_status?: string;
+  personal_email?: string;
+  mobile_number?: string;
+  university_college?: string;
+  school_address?: string;
+  course?: string;
+  year_graduated?: string;
+  company_name?: string;
+  company_address?: string;
+  company_postal_code?: string;
+  position?: string;
+  date_of_appointment?: string;
+  company_email?: string;
+  office_contact_number?: string;
+  date_accomplished?: string;
+  signature_drive_file_id?: string;
+  signature_file_url?: string;
+  signature_confirmed?: boolean;
+  /** Student-controlled permission for picture/testimonial posting. */
+  picture_consent?: PictureConsent | "";
   /** Combined review metadata; optional for legacy Sheet rows. */
   review_scope?: CorrectionScope;
   review_note?: string;
@@ -54,6 +89,9 @@ export interface Payment {
   batch: string;
   drive_file_id: string;
   file_url: string;
+  /** Optional for legacy payment rows; new proof forms collect both. */
+  payment_date?: string;
+  payment_reference?: string;
   status: string;
   reviewed_by: string;
   reviewed_at: string;

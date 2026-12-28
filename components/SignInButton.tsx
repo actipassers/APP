@@ -26,15 +26,23 @@ function GoogleIcon() {
   );
 }
 
-export default function SignInButton() {
+type SignInButtonProps = {
+  showAlternative?: boolean;
+};
+
+export default function SignInButton({ showAlternative = false }: SignInButtonProps) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function handleSignIn() {
+  async function handleSignIn(selectAccount = false) {
     setPending(true);
     setError(null);
     try {
-      await signIn("google", { callbackUrl: "/dashboard" });
+      await signIn(
+        "google",
+        { callbackUrl: "/dashboard" },
+        selectAccount ? { prompt: "select_account" } : undefined,
+      );
     } catch {
       setError("We could not start Google sign-in. Please try again.");
     } finally {
@@ -46,14 +54,29 @@ export default function SignInButton() {
     <div>
       <button
         type="button"
-        onClick={handleSignIn}
+        onClick={() => handleSignIn()}
         disabled={pending}
         aria-busy={pending}
-        className="btn-light flex w-full items-center justify-center gap-3 rounded-full px-5 py-3.5 text-sm font-semibold shadow-lg transition hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-200 focus-visible:ring-offset-2 focus-visible:ring-offset-[#084c58] disabled:cursor-wait disabled:opacity-60"
+        className="btn-primary login-signin-button flex w-full items-center justify-center gap-3 rounded-full px-5 py-3.5 text-sm font-semibold transition hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-200 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0c5563] disabled:cursor-wait disabled:opacity-60"
       >
         <GoogleIcon />
         <span>{pending ? "Connecting to Google…" : "Sign in with Google"}</span>
       </button>
+      {showAlternative && (
+        <>
+          <p className="mt-5 text-center text-xs text-white/60">
+            Protected by secure verification
+          </p>
+          <button
+            type="button"
+            onClick={() => handleSignIn(true)}
+            disabled={pending}
+            className="mx-auto mt-4 block text-xs font-medium text-[#45b7c7] transition hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-200 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0c5563] disabled:cursor-wait disabled:opacity-60"
+          >
+            Use another Google account
+          </button>
+        </>
+      )}
       {error && (
         <p role="alert" className="mt-3 text-sm text-red-200">
           {error}

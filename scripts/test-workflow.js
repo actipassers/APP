@@ -124,6 +124,15 @@ assert.strictEqual(
   "a resubmitted application can upload the replacement proof",
 );
 
+// Guided drafts have their own proof/finalization rules.
+const guidedDraft = application("draft");
+assert.strictEqual(workflow.canUploadProof(guidedDraft, []), true);
+assert.strictEqual(workflow.canUploadProof(guidedDraft, [payment("rejected")]), true);
+assert.strictEqual(workflow.canUploadProof(guidedDraft, [payment("pending")]), false);
+assert.strictEqual(workflow.canEditApplication(guidedDraft, [payment("pending")]), true);
+assert.strictEqual(workflow.getApplicationWorkflowState(guidedDraft, []), "awaiting_proof");
+assert.strictEqual(workflow.getApplicationWorkflowState(guidedDraft, [payment("rejected")]), "needs_resubmission");
+
 const approved = [payment("approved")];
 assert.strictEqual(workflow.getApplicationWorkflowState(draft, approved), "approved");
 assert.strictEqual(workflow.canEditApplication(draft, approved), false);

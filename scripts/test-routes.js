@@ -30,6 +30,8 @@ const httpSecurity = require("../lib/http-security.ts");
 const membership = require("../lib/membership.ts");
 const documents = require("../lib/documents.ts");
 const applicationPdf = require("../lib/application-pdf.ts");
+const applicationFields = require("../lib/application-fields.ts");
+const membershipFiles = require("../lib/membership-files.ts");
 
 const actualStubs = {
   "@/lib/workflow": workflow,
@@ -41,6 +43,8 @@ const actualStubs = {
   "@/lib/membership": membership,
   "@/lib/documents": documents,
   "@/lib/application-pdf": applicationPdf,
+  "@/lib/application-fields": applicationFields,
+  "@/lib/membership-files": membershipFiles,
   "@/lib/application-pdf-drive": {
     applicationPdfPreviewUrl: (id) => `/api/applications/${encodeURIComponent(id)}/pdf`,
     saveApplicationPdfToDrive: async ({ application }) => ({
@@ -478,6 +482,238 @@ async function testDeletePageRoute() {
   assert.strictEqual(deleteCalls, 1, "invalid confirmation must not delete the page");
 }
 
+async function testProgramLogoRoutes() {
+  const program = {
+    code: "NCB",
+    display_name: "National Certified Bookkeepers",
+    heading_label: "National Certified Bookkeepers Institute, Inc. (NCBI)",
+    theme_color: "#0E7490",
+    bank_name: "Bank",
+    account_name: "Account",
+    account_number: "123",
+    fee: 350,
+    logo_drive_file_id: "logo-1",
+  };
+  let uploaded;
+  let updated;
+  const uploadRoute = loadRoute("app/api/programs/logo/route.ts", {
+    "@/lib/session": { getSession: async () => adminSession },
+    "@/lib/google/sheets": {
+      getPrograms: async () => [program],
+      listAdminEmails: async () => ["admin@example.com"],
+      upsertProgram: async (code, values) => {
+        updated = { code, values };
+      },
+    },
+    "@/lib/google/drive": {
+      uploadToDrive: async (buffer, name, mime, options) => {
+        uploaded = { buffer, name, mime, options };
+        return { id: "logo-2", url: "https://drive.example/logo-2" };
+      },
+    },
+  });
+  const form = new FormData();
+  form.set("code", "ncb");
+  form.set("file", new File([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])], "logo.png", { type: "image/png" }));
+  const response = await uploadRoute.POST(
+    new NextRequest("https://example.com/api/programs/logo", {
+      method: "POST",
+      headers: csrfHeaders,
+      body: form,
+    }),
+  );
+  assert.strictEqual(response.status, 200);
+  assert.strictEqual(uploaded.options.public, true);
+  assert.strictEqual(updated.code, "NCB");
+  assert.strictEqual(updated.values.logo_drive_file_id, "logo-2");
+  assert.strictEqual(updated.values.logo_updated_by, "admin@example.com");
+
+  const forbiddenRoute = loadRoute("app/api/programs/logo/route.ts", {
+    "@/lib/session": { getSession: async () => studentSession },
+    "@/lib/google/drive": {
+      uploadToDrive: async () => {
+        throw new Error("student logo upload must not reach Drive");
+      },
+    },
+  });
+  const forbidden = await forbiddenRoute.POST(
+    new NextRequest("https://example.com/api/programs/logo", {
+      method: "POST",
+      headers: csrfHeaders,
+      body: form,
+    }),
+  );
+  assert.strictEqual(forbidden.status, 403);
+
+  const proxyRoute = loadRoute("app/api/programs/[code]/logo/route.ts", {
+    "@/lib/google/sheets": { getPrograms: async () => [program] },
+    "@/lib/google/drive": {
+      downloadDriveFile: async () => ({
+        buffer: Buffer.from([0x89, 0x50, 0x4e, 0x47]),
+        mimeType: "image/png",
+        name: "partner-logo.png",
+      }),
+    },
+  });
+  const proxy = await proxyRoute.GET(
+    new NextRequest("https://example.com/api/programs/NCB/logo"),
+    { params: { code: "NCB" } },
+  );
+  assert.strictEqual(proxy.status, 200);
+  assert.strictEqual(proxy.headers.get("content-type"), "image/png");
+  assert.match(proxy.headers.get("cache-control") || "", /public/);
+  assert.strictEqual(proxy.headers.get("x-content-type-options"), "nosniff");
+}
+
+async function testMembershipIdRoute() {
+  let currentApplication = {
+    ...application,
+    status: "approved",
+    signature_drive_file_id: "signature-1",
+  };
+  let currentPayments = [{ ...payment, status: "approved" }];
+  let generatedInput;
+  let downloads = 0;
+  let accessError = null;
+  const context = {
+    application: currentApplication,
+    passer,
+    program: {
+      code: "NCB",
+      display_name: "National Certified Bookkeepers",
+      heading_label: "National Certified Bookkeepers Institute, Inc. (NCBI)",
+      logo_drive_file_id: "logo-1",
+    },
+  };
+  const route = loadRoute("app/api/applications/[id]/membership-id/route.ts", {
+    "@/lib/session": { getSession: async () => studentSession },
+    "@/lib/application-access": {
+      loadApplicationAccess: async () => accessError
+        ? { error: accessError }
+        : { context: { ...context, application: currentApplication } },
+    },
+    "@/lib/google/sheets": {
+      listPayments: async () => currentPayments,
+      getMembershipByPasserId: async () => ({
+        membership_id: "M_TEST001",
+        valid_from: "2026-12-26",
+        valid_until: "2028-12-26",
+      }),
+    },
+    "@/lib/google/drive": {
+      downloadDriveFile: async (id) => {
+        downloads += 1;
+        return { buffer: Buffer.from([0x89, 0x50, 0x4e, 0x47]), mimeType: "image/png", name: `${id}.png` };
+      },
+    },
+    "@/lib/membership-files": {
+      validateMembershipImage: () => ({ mime: "image/png" }),
+    },
+    "@/lib/membership-id-pdf": {
+      buildMembershipIdPdf: async (input) => {
+        generatedInput = input;
+        return Buffer.from("%PDF-test");
+      },
+      membershipIdFileName: () => "NCB-MEMB-ID-Dela Cruz.pdf",
+      resolveApplicantNames: () => ({ firstName: "Juan", middleName: "", lastName: "Dela Cruz" }),
+    },
+  });
+  const response = await route.GET(
+    new NextRequest("https://example.com/api/applications/A1/membership-id"),
+    { params: { id: "A1" } },
+  );
+  assert.strictEqual(response.status, 200);
+  assert.strictEqual(response.headers.get("content-type"), "application/pdf");
+  assert.match(response.headers.get("cache-control") || "", /private, no-store/);
+  assert.strictEqual(generatedInput.membershipId, "M_TEST001");
+  assert.strictEqual(generatedInput.logo.buffer.length > 0, true);
+  assert.strictEqual(generatedInput.signature.buffer.length > 0, true);
+  assert.strictEqual(downloads, 2);
+
+  currentApplication = { ...currentApplication, status: "pending" };
+  currentPayments = [{ ...payment, status: "pending" }];
+  const notApproved = await route.GET(
+    new NextRequest("https://example.com/api/applications/A1/membership-id"),
+    { params: { id: "A1" } },
+  );
+  assert.strictEqual(notApproved.status, 409);
+  assert.strictEqual(downloads, 2, "unapproved IDs must not download protected images");
+
+  accessError = { status: 403, message: "Forbidden" };
+  const forbidden = await route.GET(
+    new NextRequest("https://example.com/api/applications/A1/membership-id"),
+    { params: { id: "A1" } },
+  );
+  assert.strictEqual(forbidden.status, 403);
+}
+
+async function testSignatureRoute() {
+  const route = loadRoute("app/api/applications/[id]/signature/route.ts", {
+    "@/lib/session": { getSession: async () => studentSession },
+    "@/lib/application-access": {
+      loadApplicationAccess: async () => ({
+        context: {
+          application: { ...application, signature_drive_file_id: "signature-1" },
+          passer,
+        },
+      }),
+    },
+    "@/lib/google/drive": {
+      downloadDriveFile: async () => ({
+        buffer: Buffer.from([0x89, 0x50, 0x4e, 0x47]),
+        mimeType: "image/png",
+        name: "signature.png",
+      }),
+    },
+  });
+  const response = await route.GET(
+    new NextRequest("https://example.com/api/applications/A1/signature"),
+    { params: { id: "A1" } },
+  );
+  assert.strictEqual(response.status, 200);
+  assert.strictEqual(response.headers.get("content-type"), "image/png");
+  assert.match(response.headers.get("cache-control") || "", /private, no-store/);
+
+  const forbiddenRoute = loadRoute("app/api/applications/[id]/signature/route.ts", {
+    "@/lib/session": { getSession: async () => studentSession },
+    "@/lib/application-access": {
+      loadApplicationAccess: async () => ({ error: { status: 403, message: "Forbidden" } }),
+    },
+    "@/lib/google/drive": {
+      downloadDriveFile: async () => {
+        throw new Error("forbidden signature must not be downloaded");
+      },
+    },
+  });
+  const forbidden = await forbiddenRoute.GET(
+    new NextRequest("https://example.com/api/applications/A1/signature"),
+    { params: { id: "A1" } },
+  );
+  assert.strictEqual(forbidden.status, 403);
+
+  const draftRoute = loadRoute("app/api/applications/[id]/signature/route.ts", {
+    "@/lib/session": { getSession: async () => studentSession },
+    "@/lib/application-access": {
+      loadApplicationAccess: async () => ({
+        context: {
+          application: { ...application, status: "draft", signature_drive_file_id: "signature-draft" },
+          passer,
+        },
+      }),
+    },
+    "@/lib/google/drive": {
+      downloadDriveFile: async () => {
+        throw new Error("draft signature must not be downloaded");
+      },
+    },
+  });
+  const draftResponse = await draftRoute.GET(
+    new NextRequest("https://example.com/api/applications/A1/signature"),
+    { params: { id: "A1" } },
+  );
+  assert.strictEqual(draftResponse.status, 409);
+}
+
 async function testDocumentRoute() {
   const crossUserRoute = loadRoute("app/api/documents/[paymentId]/route.ts", {
     "@/lib/session": { getSession: async () => studentSession },
@@ -552,6 +788,18 @@ async function testExportRoute() {
   const workbook = new ExcelJS.Workbook();
   await workbook.xlsx.load(buffer);
   assert.strictEqual(workbook.worksheets[0].rowCount, 2);
+
+  const allRowsResponse = await route.GET(
+    new NextRequest("https://example.com/api/admin/monitoring/export?queue=all"),
+  );
+  assert.strictEqual(allRowsResponse.status, 200);
+  const allRowsWorkbook = new ExcelJS.Workbook();
+  await allRowsWorkbook.xlsx.load(Buffer.from(await allRowsResponse.arrayBuffer()));
+  assert.strictEqual(allRowsWorkbook.worksheets[0].rowCount, 3);
+  const invalidQueue = await route.GET(
+    new NextRequest("https://example.com/api/admin/monitoring/export?queue=unknown"),
+  );
+  assert.strictEqual(invalidQueue.status, 400);
 
   const forbiddenRoute = loadRoute("app/api/admin/monitoring/export/route.ts", {
     "@/lib/session": { getSession: async () => studentSession },
@@ -663,6 +911,11 @@ async function testApplicationRoute() {
     assert.strictEqual(missingTestimonial.status, 400);
   }
   assert.strictEqual(protectedFieldUpdates, 0);
+  const detailedPatchWithoutFullForm = await protectedFieldRoute.PATCH(
+    jsonRequest("https://example.com/api/applications", { first_name: "Juan" }),
+  );
+  assert.strictEqual(detailedPatchWithoutFullForm.status, 400);
+  assert.strictEqual(protectedFieldUpdates, 0);
 
   // Application-only feedback leaves the proof pending. The API must still
   // allow the student to correct and resubmit the testimonial.
@@ -692,12 +945,76 @@ async function testApplicationRoute() {
   });
 }
 
+async function testDetailedApplicationRoute() {
+  let added;
+  let uploaded;
+  const route = loadRoute("app/api/applications/route.ts", {
+    "@/lib/session": { getSession: async () => studentSession },
+    "@/lib/google/sheets": {
+      getPasserByEmail: async () => passer,
+      listApplications: async () => [],
+      listAdminEmails: async () => ["admin@example.com"],
+      addApplication: async (input) => {
+        added = input;
+        return { ...application, application_id: "A_full" };
+      },
+    },
+    "@/lib/google/drive": {
+      uploadToDrive: async (buffer, name, mime, options) => {
+        uploaded = { buffer, name, mime, options };
+        return { id: "signature-drive-1", url: "https://drive.example/signature-1" };
+      },
+    },
+  });
+  const form = new FormData();
+  form.set("website", "");
+  form.set("form_version", "full");
+  form.set("signature_confirmed", "true");
+  form.set("first_name", "Juan");
+  form.set("last_name", "Dela Cruz");
+  form.set("personal_email", "member@example.com");
+  form.set("date_of_birth", "2000-01-02");
+  form.set("date_accomplished", "2026-12-26");
+  form.set("testimonial", "Detailed application");
+  form.set("signature", new File([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])], "signature.png", { type: "image/png" }));
+  const response = await route.POST(new NextRequest("https://example.com/api/applications", {
+    method: "POST",
+    headers: csrfHeaders,
+    body: form,
+  }));
+  assert.strictEqual(response.status, 201);
+  assert.strictEqual(added.details.first_name, "Juan");
+  assert.strictEqual(added.details.last_name, "Dela Cruz");
+  assert.strictEqual(added.details.date_of_birth, "2000-01-02");
+  assert.strictEqual(added.signature.id, "signature-drive-1");
+  assert.strictEqual(added.signatureConfirmed, true);
+  assert.strictEqual(uploaded.options.viewerEmails.includes("admin@example.com"), true);
+  assert.match(uploaded.name, /MEMB-SIGNATURE/);
+
+  const detailedJson = await route.POST(
+    jsonRequest("https://example.com/api/applications", {
+      first_name: "Juan",
+      signature_confirmed: true,
+    }),
+  );
+  assert.strictEqual(detailedJson.status, 400);
+  const missingConfirmation = await route.POST(
+    jsonRequest("https://example.com/api/applications", {
+      form_version: "full",
+      first_name: "Juan",
+      signature_confirmed: false,
+    }),
+  );
+  assert.strictEqual(missingConfirmation.status, 400);
+}
+
 async function testApplicationPdfRoute() {
   const sheets = {
     getApplicationById: async () => application,
     getPasserByEmail: async () => passer,
     getPasserById: async () => passer,
     getPrograms: async () => [],
+    listPayments: async () => [payment],
   };
   const route = loadRoute("app/api/applications/[id]/pdf/route.ts", {
     "@/lib/session": { getSession: async () => studentSession },
@@ -711,6 +1028,33 @@ async function testApplicationPdfRoute() {
   assert.match(own.headers.get("content-type") || "", /application\/pdf/);
   const buffer = Buffer.from(await own.arrayBuffer());
   assert.strictEqual(buffer.subarray(0, 5).toString(), "%PDF-");
+
+  const draftRoute = loadRoute("app/api/applications/[id]/pdf/route.ts", {
+    "@/lib/session": { getSession: async () => studentSession },
+    "@/lib/google/sheets": {
+      ...sheets,
+      getApplicationById: async () => ({ ...application, status: "draft" }),
+    },
+  });
+  const draftResponse = await draftRoute.GET(
+    new NextRequest("https://example.com/api/applications/A1/pdf"),
+    { params: { id: "A1" } },
+  );
+  assert.strictEqual(draftResponse.status, 409);
+
+  const otherDraftRoute = loadRoute("app/api/applications/[id]/pdf/route.ts", {
+    "@/lib/session": { getSession: async () => ({ user: { email: "other@example.com", role: "passer" } }) },
+    "@/lib/google/sheets": {
+      ...sheets,
+      getApplicationById: async () => ({ ...application, status: "draft" }),
+      getPasserByEmail: async () => ({ ...passer, passer_id: "P2", email: "other@example.com" }),
+    },
+  });
+  const otherDraftResponse = await otherDraftRoute.GET(
+    new NextRequest("https://example.com/api/applications/A1/pdf"),
+    { params: { id: "A1" } },
+  );
+  assert.strictEqual(otherDraftResponse.status, 403);
 
   const anonymousRoute = loadRoute("app/api/applications/[id]/pdf/route.ts", {
     "@/lib/session": { getSession: async () => null },
@@ -884,6 +1228,119 @@ async function testPaymentRoute() {
     0,
     "a rejected application must be resubmitted before Drive upload",
   );
+
+  let draftPaymentAdded = false;
+  const draftRoute = loadRoute("app/api/payments/route.ts", {
+    "@/lib/session": { getSession: async () => studentSession },
+    "@/lib/google/sheets": {
+      getPasserByEmail: async () => passer,
+      listApplications: async () => [{ ...application, status: "draft", testimonial: "Ready", picture_consent: "no" }],
+      listPayments: async () => [],
+      listAdminEmails: async () => ["admin@example.com"],
+      addPayment: async () => {
+        draftPaymentAdded = true;
+        return payment;
+      },
+    },
+    "@/lib/google/drive": {
+      uploadToDrive: async () => ({ id: "drive-draft", url: "https://drive.example/draft" }),
+    },
+  });
+  const draftResponse = await draftRoute.POST(
+    formRequest("https://example.com/api/payments", new File([validPng], "proof.png", { type: "image/png" })),
+  );
+  assert.strictEqual(draftResponse.status, 201);
+  assert.strictEqual(draftPaymentAdded, true, "a completed guided draft must accept proof");
+
+  let incompleteUploads = 0;
+  const incompleteRoute = loadRoute("app/api/payments/route.ts", {
+    "@/lib/session": { getSession: async () => studentSession },
+    "@/lib/google/sheets": {
+      getPasserByEmail: async () => passer,
+      listApplications: async () => [{ ...application, status: "draft", testimonial: "Ready", picture_consent: "" }],
+      listPayments: async () => [],
+    },
+    "@/lib/google/drive": {
+      uploadToDrive: async () => {
+        incompleteUploads += 1;
+        return { id: "should-not-upload", url: "https://drive.example/incomplete" };
+      },
+    },
+  });
+  const incompleteResponse = await incompleteRoute.POST(
+    formRequest("https://example.com/api/payments", new File([validPng], "proof.png", { type: "image/png" })),
+  );
+  assert.strictEqual(incompleteResponse.status, 400);
+  assert.strictEqual(incompleteUploads, 0);
+}
+
+async function testAdminOverrideRoute() {
+  let overrideInput;
+  let pdfInput;
+  const updatedApplication = {
+    ...application,
+    testimonial: "Corrected testimonial",
+    course: "Corrected course",
+    picture_consent: "no",
+  };
+  const route = loadRoute("app/api/admin/passers/[passerId]/route.ts", {
+    "@/lib/session": { getSession: async () => adminSession },
+    "@/lib/google/sheets": {
+      overrideStudentRecord: async (input) => {
+        overrideInput = input;
+        return {
+          passer: { ...passer, full_name: "Corrected Student" },
+          application: updatedApplication,
+          payment: { ...payment, payment_reference: "REF-CORRECTED" },
+          membership: null,
+          changed: true,
+          changedFields: ["application.testimonial"],
+        };
+      },
+      getPrograms: async () => [],
+    },
+    "@/lib/application-pdf-drive": {
+      regenerateApplicationPdfInDrive: async (input) => {
+        pdfInput = input;
+        return {
+          status: "replaced",
+          previewUrl: "/api/applications/A1/pdf",
+          driveFileId: "old-file",
+          driveUrl: "https://drive.example/old-file",
+        };
+      },
+    },
+  });
+  const patch = (body) => new NextRequest("https://example.com/api/admin/passers/P1", {
+    method: "PATCH",
+    headers: { ...csrfHeaders, "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const response = await route.PATCH(patch({
+    application_id: "A1",
+    full_name: "Corrected Student",
+    testimonial: "Corrected testimonial",
+    course: "Corrected course",
+    payment_id: "PAY1",
+    payment_date: "2026-12-25",
+    payment_reference: "REF-CORRECTED",
+    reason: "Verified correction",
+  }), { params: { passerId: "P1" } });
+  assert.strictEqual(response.status, 200);
+  assert.strictEqual(overrideInput.applicationId, "A1");
+  assert.strictEqual(overrideInput.details.course, "Corrected course");
+  assert.strictEqual(overrideInput.paymentReference, "REF-CORRECTED");
+  assert.strictEqual(pdfInput.application.application_id, "A1");
+  assert.strictEqual(pdfInput.payment.payment_reference, "REF-CORRECTED");
+  assert.strictEqual((await response.json()).pdf.status, "replaced");
+
+  const consentResponse = await route.PATCH(patch({
+    picture_consent: "yes",
+    reason: "Crafted consent change",
+  }), { params: { passerId: "P1" } });
+  assert.strictEqual(consentResponse.status, 403);
+  const missingReason = await route.PATCH(patch({ full_name: "No Reason" }), { params: { passerId: "P1" } });
+  assert.strictEqual(missingReason.status, 400);
 }
 
 async function main() {
@@ -891,12 +1348,17 @@ async function main() {
   await testTrackingRoute();
   await testTrackingImportRoute();
   await testDeletePageRoute();
+  await testProgramLogoRoutes();
+  await testMembershipIdRoute();
+  await testSignatureRoute();
   await testDocumentRoute();
   await testExportRoute();
   await testApplicationRoute();
+  await testDetailedApplicationRoute();
   await testApplicationPdfRoute();
   await testRenewalRoute();
   await testPaymentRoute();
+  await testAdminOverrideRoute();
   console.log("API route tests: all passed");
 }
 

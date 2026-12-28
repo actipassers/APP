@@ -9,20 +9,25 @@ const steps = [
   },
   {
     number: "02",
-    title: "Complete your membership application",
-    description: "Add your testimonial and submit. You can review your own application PDF from the dashboard.",
+    title: "Start with your testimonial",
+    description: "Review the readiness checklist, select START HERE, and provide your required testimonial and YES or NO picture-posting consent.",
   },
   {
     number: "03",
-    title: "Upload proof and wait for review",
-    description: "After applying, upload your payment proof securely. The admin will review both and share feedback.",
+    title: "Upload proof of payment",
+    description: "After the testimonial step, use Next to upload your payment proof securely.",
+  },
+  {
+    number: "04",
+    title: "Complete and submit your application",
+    description: "Open the editable Apply Membership form, attach your enrollment signature, and submit it for admin review. Your membership ID will use that signature during enrollment.",
   },
 ];
 
 export default function ApplyPage() {
   return (
     <main className="min-h-screen bg-[var(--acti-surface)] text-slate-800">
-      <header className="border-b border-slate-200 bg-white/90">
+      <header className="border-b border-teal-100 bg-white/90">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
           <Brand />
           <nav aria-label="Application navigation" className="flex items-center gap-2">

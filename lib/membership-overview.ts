@@ -9,7 +9,7 @@ import {
   findMembershipForPasser,
   getMembershipInfo,
 } from "./membership";
-import { getApplicationWorkflowState } from "./workflow";
+import { getApplicationWorkflowState, isDraftApplication } from "./workflow";
 
 export type MembershipOverviewBatch = {
   batch: string;
@@ -66,6 +66,7 @@ export function buildMembershipOverview({
   now?: Date;
 }): MembershipOverviewData {
   const pendingApplications = applications.filter((application) => {
+    if (isDraftApplication(application)) return false;
     const state = getApplicationWorkflowState(application, payments);
     return state === "awaiting_proof" || state === "awaiting_review";
   }).length;

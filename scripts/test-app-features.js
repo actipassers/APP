@@ -27,6 +27,7 @@ const drive = require("../lib/application-pdf-drive.ts");
 const demo = require("../lib/demo-data.ts");
 const { buildMonitorRows } = require("../lib/monitoring.ts");
 const { getApplicationWorkflowState } = require("../lib/workflow.ts");
+const membershipId = require("../lib/membership-id-pdf.ts");
 
 function loadTs(relativePath, stubs = {}) {
   const source = fs.readFileSync(require("path").join(__dirname, "..", relativePath), "utf8");
@@ -183,6 +184,52 @@ async function testPdf() {
   assert.ok(longDocument.getPageCount() > 1, "long testimonials paginate safely");
 }
 
+async function testMembershipIdPdf() {
+  const image = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+    "base64",
+  );
+  const input = {
+    applicationId: "A_test",
+    membershipId: "M_TEST001",
+    fullName: "Juan Dela Cruz",
+    firstName: "Juan",
+    middleName: "",
+    lastName: "Dela Cruz",
+    programCode: "CFRS",
+    programName: "Certified Financial Reporting Specialist",
+    headingLabel: "Institute of Accounting Technologists, Inc. (IAT)",
+    validFrom: "2026-12-26",
+    validUntil: "2028-12-26",
+    signature: { buffer: image, mime: "image/png" },
+    logo: { buffer: image, mime: "image/png" },
+  };
+  const buffer = await membershipId.buildMembershipIdPdf(input);
+  const document = await PDFDocument.load(buffer);
+  assert.strictEqual(document.getPageCount(), 1);
+  assert.strictEqual(
+    membershipId.membershipIdFileName("CFRS", "Dela Cruz"),
+    "CFRS-MEMB-ID-Dela Cruz.pdf",
+  );
+  assert.deepStrictEqual(
+    membershipId.resolveApplicantNames({ fullName: "Juan Dela Cruz" }),
+    { firstName: "Juan", middleName: "", lastName: "Dela Cruz" },
+  );
+  assert.deepStrictEqual(
+    membershipId.resolveApplicantNames({ fullName: "Juan Dela Cruz Jr" }),
+    { firstName: "Juan", middleName: "", lastName: "Dela Cruz Jr" },
+    "name suffixes must remain in the membership ID",
+  );
+
+  // The longer IBPTP heading must also fit without dropping words.
+  const longHeading = await membershipId.buildMembershipIdPdf({
+    ...input,
+    programCode: "CBLP",
+    headingLabel: "Institute of Business Paralegals and Tax Professionals, Inc. (IBPTP)",
+  });
+  assert.strictEqual((await PDFDocument.load(longHeading)).getPageCount(), 1);
+}
+
 async function testDriveIsDisabledWithoutExplicitConfiguration() {
   const result = await drive.saveApplicationPdfToDrive({
     application: {
@@ -291,6 +338,114 @@ async function testDriveSaveBehavior() {
   }
 }
 
+async function testDriveRegenerationBehavior() {
+  let replacements = 0;
+  let uploads = 0;
+  let generatedInput;
+  const application = {
+    application_id: "A_test",
+    passer_id: "P_test",
+    email: "member@example.com",
+    program_code: "NCB",
+    batch: "Batch 154",
+    status: "pending",
+    applied_at: "2026-12-26T00:00:00.000Z",
+    testimonial: "Corrected testimonial",
+    course: "Corrected course",
+    picture_consent: "no",
+  };
+  const passer = {
+    passer_id: "P_test",
+    program_code: "NCB",
+    batch: "Batch 154",
+    full_name: "Corrected Student",
+    email: "member@example.com",
+    status: "imported",
+    qr_token: "qr-test",
+    imported_at: "2026-12-26T00:00:00.000Z",
+  };
+  const existing = {
+    application_id: "A_test",
+    passer_id: "P_test",
+    email: "member@example.com",
+    drive_file_id: "old-file",
+    file_url: "https://drive.google.com/file/d/old-file/view",
+    file_name: "old.pdf",
+    created_at: "2026-12-26T00:00:00.000Z",
+  };
+  const moduleWithDocument = loadTs("lib/application-pdf-drive.ts", {
+    "./application-pdf": {
+      buildMembershipApplicationPdf: async (input) => {
+        generatedInput = input;
+        return Buffer.from("%PDF-corrected");
+      },
+      membershipPdfFileName: () => "ACTI_Membership_Application_A_test.pdf",
+    },
+    "./google/app-data": {
+      getApplicationDocument: async () => existing,
+      isAppDataConfigured: () => true,
+      recordApplicationDocument: async () => true,
+    },
+    "./google/sheets": { listAdminEmails: async () => [] },
+    "./google/drive": {
+      replaceDriveFile: async (fileId, buffer, name, mime) => {
+        replacements += 1;
+        assert.strictEqual(fileId, "old-file");
+        assert.strictEqual(buffer.toString(), "%PDF-corrected");
+        assert.strictEqual(name, "old.pdf");
+        assert.strictEqual(mime, "application/pdf");
+        return { id: "old-file", url: existing.file_url };
+      },
+      uploadToDrive: async () => {
+        uploads += 1;
+        return { id: "unexpected-new-file", url: "https://drive.example/unexpected" };
+      },
+    },
+  });
+  const replaced = await moduleWithDocument.regenerateApplicationPdfInDrive({
+    application,
+    passer,
+    payment: { payment_reference: "REF-CORRECTED", status: "pending" },
+  });
+  assert.strictEqual(replaced.status, "replaced");
+  assert.strictEqual(replaced.driveFileId, "old-file");
+  assert.strictEqual(replacements, 1);
+  assert.strictEqual(uploads, 0, "replacement must not create another Drive file");
+  assert.strictEqual(generatedInput.details.course, "Corrected course");
+  assert.strictEqual(generatedInput.payment.payment_reference, "REF-CORRECTED");
+  assert.strictEqual(generatedInput.pictureConsent, "no");
+
+  let noDocumentWrites = 0;
+  const moduleWithoutDocument = loadTs("lib/application-pdf-drive.ts", {
+    "./application-pdf": {
+      buildMembershipApplicationPdf: async () => {
+        noDocumentWrites += 1;
+        return Buffer.from("%PDF-should-not-generate");
+      },
+      membershipPdfFileName: () => "unused.pdf",
+    },
+    "./google/app-data": {
+      getApplicationDocument: async () => null,
+      isAppDataConfigured: () => true,
+      recordApplicationDocument: async () => true,
+    },
+    "./google/sheets": { listAdminEmails: async () => [] },
+    "./google/drive": {
+      replaceDriveFile: async () => {
+        noDocumentWrites += 1;
+        return { id: "unexpected", url: "https://drive.example/unexpected" };
+      },
+      uploadToDrive: async () => {
+        noDocumentWrites += 1;
+        return { id: "unexpected", url: "https://drive.example/unexpected" };
+      },
+    },
+  });
+  const notSaved = await moduleWithoutDocument.regenerateApplicationPdfInDrive({ application, passer });
+  assert.strictEqual(notSaved.status, "not_saved");
+  assert.strictEqual(noDocumentWrites, 0, "an unsolicited Drive upload must not occur");
+}
+
 async function testInternalSessionIdIsNotSerialized() {
   const authModule = loadTs("lib/google/auth.ts", {
     "next-auth/providers/google": () => ({ id: "google" }),
@@ -388,8 +543,10 @@ async function main() {
   await testInternalSessionIdIsNotSerialized();
   await testSessionRevocation();
   await testPdf();
+  await testMembershipIdPdf();
   await testDriveIsDisabledWithoutExplicitConfiguration();
   await testDriveSaveBehavior();
+  await testDriveRegenerationBehavior();
   console.log("app feature tests: all passed");
 }
 

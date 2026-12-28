@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import Brand from "@/components/Brand";
@@ -66,8 +65,7 @@ export default async function Login({
           : "";
 
   return (
-    <main className="login-page relative min-h-screen overflow-hidden px-4 py-4 text-slate-800 sm:px-6 sm:py-6">
-      <div aria-hidden="true" className="login-grid absolute inset-0" />
+    <main className="login-page relative min-h-screen overflow-hidden px-4 py-4 text-white sm:px-6 sm:py-6">
       <div
         aria-hidden="true"
         className="pointer-events-none absolute -left-32 -top-32 h-96 w-96 rounded-full bg-teal-400/10 blur-3xl"
@@ -77,54 +75,46 @@ export default async function Login({
         className="pointer-events-none absolute -bottom-40 -right-32 h-[30rem] w-[30rem] rounded-full bg-teal-300/10 blur-3xl"
       />
 
-      <div className="relative mx-auto flex min-h-[calc(100vh-2rem)] max-w-5xl items-center justify-center sm:min-h-[calc(100vh-3rem)]">
-        <section className="login-card relative grid w-full overflow-hidden rounded-[1.75rem] border border-white/10 md:min-h-[430px] md:grid-cols-[0.82fr_1.18fr]">
-          <div className="login-brand-panel relative hidden flex-col justify-between overflow-hidden p-8 md:flex">
-            <div aria-hidden="true" className="login-brand-gloss absolute inset-0" />
-            <div className="relative z-10 flex flex-1 items-center justify-center py-4">
-              <LockIllustration />
-            </div>
-            <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 border-t border-white/15 pt-5 text-[11px] text-white/60">
-              <span className="font-semibold uppercase tracking-[0.2em]">Secure access</span>
-              <span className="inline-flex items-center gap-2">
-                <span className="h-2 w-2 rounded-full bg-teal-300" />
-                System protected
-              </span>
-            </div>
-          </div>
-
-          <div className="login-form-panel relative p-6 text-white sm:p-8 lg:p-10">
-            <div aria-hidden="true" className="login-form-gloss absolute inset-0" />
-            <div className="relative z-10 mx-auto flex min-h-full max-w-md flex-col">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <Brand inverse />
-                <Link
-                  href="/"
-                  className="rounded-lg px-2 py-1 text-xs font-medium text-white/65 transition hover:bg-white/10 hover:text-white"
-                >
-                  Back to home
-                </Link>
+      <div className="relative mx-auto flex min-h-[calc(100vh-2rem)] max-w-4xl items-center justify-center sm:min-h-[calc(100vh-3rem)]">
+        <section className="login-card relative w-full rounded-[1.75rem] border border-white/15 p-3 sm:p-4">
+          <div className="relative z-10 grid overflow-hidden rounded-[1.25rem] md:grid-cols-[0.82fr_1.18fr]">
+            <div className="login-brand-panel relative hidden flex-col justify-between overflow-hidden rounded-[1.25rem] p-6 md:flex">
+              <div aria-hidden="true" className="login-brand-gloss absolute inset-0" />
+              <div className="relative z-10 flex flex-1 items-center justify-center py-4">
+                <LockIllustration />
               </div>
+              <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 border-t border-white/15 pt-5 text-[11px] text-white/60">
+                <span className="font-semibold uppercase tracking-[0.2em]">Secure access</span>
+                <span className="inline-flex items-center gap-2">
+                  <span className="h-2 w-2 rounded-full bg-teal-300" />
+                  System Protected
+                </span>
+              </div>
+            </div>
 
-              <div className="my-auto py-4 sm:py-5">
-                <h1 className="max-w-sm text-2xl font-bold leading-[1.12] tracking-[-0.04em] text-white sm:text-3xl">
-                  Accounting Certification &amp; Training Institute
-                </h1>
-                <p className="mt-3 text-sm leading-6 text-white/70">
-                  Sign in with the Google account registered to your membership.
-                </p>
+            <div className="login-form-panel relative flex flex-col rounded-[1.25rem] p-6 text-white sm:p-8">
+              <div aria-hidden="true" className="login-form-gloss absolute inset-0" />
+              <div className="relative z-10 mx-auto flex min-h-full w-full max-w-md flex-col justify-center py-2">
+                <div className="flex items-center gap-3 sm:gap-4">
+                  <Brand inverse logoOnly className="shrink-0" />
+                  <h1 className="min-w-0 max-w-[260px] flex-1 text-xl font-bold leading-[1.15] tracking-[-0.04em] text-white sm:text-2xl">
+                    Accounting Certification &amp; Training Institute
+                  </h1>
+                </div>
+
+                <div className="my-6 border-t border-white/20" />
 
                 {error && (
                   <div
                     role="alert"
-                    className="mt-5 rounded-xl border border-red-200/30 bg-red-950/30 px-4 py-3 text-sm leading-6 text-red-100"
+                    className="mb-5 rounded-xl border border-red-200/30 bg-red-950/30 px-4 py-3 text-sm leading-6 text-red-100"
                   >
                     {error}
                   </div>
                 )}
 
                 {isOAuthError && googleCallbackUrl && (
-                  <div className="mt-4 rounded-xl border border-white/15 bg-white/5 px-4 py-3 text-xs leading-5 text-white/75">
+                  <div className="mb-5 rounded-xl border border-white/15 bg-white/5 px-4 py-3 text-xs leading-5 text-white/75">
                     <p className="font-semibold text-white">Authorized redirect URI for this deployment</p>
                     <code className="mt-2 block break-all rounded-lg border border-white/10 bg-black/10 px-3 py-2 font-medium text-white/80">
                       {googleCallbackUrl}
@@ -135,21 +125,7 @@ export default async function Login({
                   </div>
                 )}
 
-                <div className="mt-5">
-                  <SignInButton />
-                </div>
-                <p className="mt-4 text-center text-xs text-white/60">
-                  Protected by secure verification
-                </p>
-                <p className="mt-3 text-center text-[11px] leading-4 text-white/50">
-                  Google verifies your membership and role.
-                </p>
-              </div>
-
-              <div className="border-t border-white/15 pt-3">
-                <p className="text-[11px] leading-4 text-white/60">
-                  <span className="font-semibold text-white">Don&apos;t have access yet?</span> Ask your administrator to register your email.
-                </p>
+                <SignInButton showAlternative />
               </div>
             </div>
           </div>

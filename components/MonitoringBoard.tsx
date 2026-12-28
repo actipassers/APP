@@ -16,12 +16,16 @@ import {
 } from "@/lib/workflow";
 import {
   filterMonitorRows,
+  filterMonitoringQueue,
   monitoringBatchOptions,
   monitoringProgramOptions,
   type MonitorRowData,
+  type MonitoringQueueSelection,
 } from "@/lib/monitoring";
 import Honeypot from "./Honeypot";
 import StatusBadge from "./StatusBadge";
+import ApplicationDetailsView from "./ApplicationDetailsView";
+import AdminStudentOverride from "./AdminStudentOverride";
 
 export type { MonitorRowData } from "@/lib/monitoring";
 
@@ -65,6 +69,7 @@ export default function MonitoringBoard({
   view?: "applications" | "activity";
 }) {
   const [query, setQuery] = useState("");
+  const [queueTab, setQueueTab] = useState<MonitoringQueueSelection>("queue");
   const [statusFilter, setStatusFilter] = useState("all");
   const [programFilter, setProgramFilter] = useState("all");
   const [batchFilter, setBatchFilter] = useState("all");
@@ -76,25 +81,36 @@ export default function MonitoringBoard({
   );
   const batchOptions = useMemo(() => monitoringBatchOptions(rows), [rows]);
 
+  const queueRows = useMemo(
+    () => filterMonitoringQueue(rows, queueTab),
+    [queueTab, rows],
+  );
+  const queueCounts = useMemo(() => ({
+    queue: filterMonitoringQueue(rows, "queue").length,
+    approved: filterMonitoringQueue(rows, "approved").length,
+    reject: filterMonitoringQueue(rows, "reject").length,
+  }), [rows]);
+
   const filteredRows = useMemo(
-    () => filterMonitorRows(rows, {
+    () => filterMonitorRows(queueRows, {
       query,
       status: statusFilter,
       program: programFilter,
       batch: batchFilter,
     }),
-    [batchFilter, programFilter, query, rows, statusFilter],
+    [batchFilter, programFilter, query, queueRows, statusFilter],
   );
 
   const exportUrl = useMemo(() => {
     const params = new URLSearchParams();
     if (query.trim()) params.set("query", query.trim());
+    params.set("queue", queueTab);
     if (statusFilter !== "all") params.set("status", statusFilter);
     if (programFilter !== "all") params.set("program", programFilter);
     if (batchFilter !== "all") params.set("batch", batchFilter);
     const queryString = params.toString();
     return `/api/admin/monitoring/export${queryString ? `?${queryString}` : ""}`;
-  }, [batchFilter, programFilter, query, statusFilter]);
+  }, [batchFilter, programFilter, query, queueTab, statusFilter]);
 
   const counts = useMemo(() => {
     const states = rows.map((row) => getApplicationWorkflowState(row, row.payments));
@@ -111,45 +127,80 @@ export default function MonitoringBoard({
     router.refresh();
   }
 
+  function selectStatus(status: string) {
+    setStatusFilter(status);
+    setQueueTab(
+      status === "all"
+        ? "all"
+        : status === "approved"
+          ? "approved"
+          : status === "needs_resubmission"
+            ? "reject"
+            : "queue",
+    );
+  }
+
   return (
     <div className="space-y-6">
       {view === "applications" && (
         <>
+          <div role="tablist" aria-label="Monitoring queues" className="flex flex-wrap gap-2 rounded-2xl border bg-white p-2 shadow-sm">
+            {([
+              ["queue", "Application Queue", queueCounts.queue],
+              ["approved", "Approved", queueCounts.approved],
+              ["reject", "Reject", queueCounts.reject],
+            ] as const).map(([id, label, count]) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={queueTab === id}
+                onClick={() => {
+                  setQueueTab(id);
+                  setStatusFilter("all");
+                }}
+                className={`rounded-xl px-4 py-2.5 text-sm font-semibold transition ${queueTab === id ? "bg-teal-50 text-teal-800 ring-1 ring-inset ring-teal-200" : "text-slate-600 hover:bg-slate-50"}`}
+              >
+                {label} <span className="ml-1 text-xs font-normal">({count})</span>
+              </button>
+            ))}
+          </div>
+
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
             <SummaryCard
               label="All applications"
               value={counts.total}
               tone="slate"
-              active={statusFilter === "all"}
-              onClick={() => setStatusFilter("all")}
+              active={queueTab === "all" && statusFilter === "all"}
+              onClick={() => selectStatus("all")}
             />
             <SummaryCard
               label="Awaiting proof"
               value={counts.awaitingProof}
               tone="sky"
-              active={statusFilter === "awaiting_proof"}
-              onClick={() => setStatusFilter("awaiting_proof")}
+              active={queueTab === "queue" && statusFilter === "awaiting_proof"}
+              onClick={() => selectStatus("awaiting_proof")}
             />
             <SummaryCard
               label="Needs review"
               value={counts.awaitingReview}
               tone="amber"
-              active={statusFilter === "awaiting_review"}
-              onClick={() => setStatusFilter("awaiting_review")}
+              active={queueTab === "queue" && statusFilter === "awaiting_review"}
+              onClick={() => selectStatus("awaiting_review")}
             />
             <SummaryCard
               label="Needs resubmission"
               value={counts.needsResubmission}
               tone="red"
-              active={statusFilter === "needs_resubmission"}
-              onClick={() => setStatusFilter("needs_resubmission")}
+              active={queueTab === "reject" && statusFilter === "needs_resubmission"}
+              onClick={() => selectStatus("needs_resubmission")}
             />
             <SummaryCard
               label="Approved"
               value={counts.approved}
               tone="green"
-              active={statusFilter === "approved"}
-              onClick={() => setStatusFilter("approved")}
+              active={queueTab === "approved" && statusFilter === "approved"}
+              onClick={() => selectStatus("approved")}
             />
           </div>
 
@@ -169,7 +220,7 @@ export default function MonitoringBoard({
                 <span className="mb-1 block text-xs font-semibold text-slate-600">Status</span>
                 <select
                   value={statusFilter}
-                  onChange={(event) => setStatusFilter(event.target.value)}
+                  onChange={(event) => selectStatus(event.target.value)}
                   className="w-full rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
                 >
                   <option value="all">All applications</option>
@@ -208,7 +259,7 @@ export default function MonitoringBoard({
             </div>
             <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
               <p className="text-xs text-slate-500">
-                Showing {filteredRows.length} of {rows.length} applications
+                Showing {filteredRows.length} of {queueRows.length} applications in this view
               </p>
               <a
                 href={exportUrl}
@@ -241,6 +292,7 @@ export default function MonitoringBoard({
                   type="button"
                   onClick={() => {
                     setQuery("");
+                    setQueueTab("all");
                     setStatusFilter("all");
                     setProgramFilter("all");
                     setBatchFilter("all");
@@ -258,6 +310,8 @@ export default function MonitoringBoard({
                   key={row.application_id}
                   row={row}
                   logs={logs}
+                  passer={passers.find((passer) => passer.passer_id === row.passer_id)}
+                  programs={programs}
                   onChanged={refresh}
                 />
               ))}
@@ -297,10 +351,10 @@ export default function MonitoringBoard({
                       </time>
                     </div>
                     {log.note && <p className="mt-2 text-sm leading-6 text-slate-600">{log.note}</p>}
-                    {log.action === "passer.name_corrected" && (
-                      <p className="mt-2 text-xs text-slate-500">
-                        {log.old_value || "Previous name"} → {log.new_value || "New name"}
-                      </p>
+                    {(log.action === "passer.name_corrected" || log.action === "application.admin_overridden" || log.action === "passer.admin_overridden") && (
+                      <pre className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap break-words font-sans text-xs leading-5 text-slate-500">
+                        {log.old_value || "Previous value"} → {log.new_value || "New value"}
+                      </pre>
                     )}
                     <p className="mt-2 text-[11px] text-slate-400">
                       By {log.actor_email || "system"}
@@ -319,21 +373,22 @@ export default function MonitoringBoard({
 function MonitorCard({
   row,
   logs,
+  passer,
+  programs,
   onChanged,
 }: {
   row: MonitorRowData;
   logs: ActivityLog[];
+  passer?: Passer;
+  programs: Program[];
   onChanged: () => void;
 }) {
   const [note, setNote] = useState("");
   const [correctionScope, setCorrectionScope] = useState<CorrectionScope>("proof");
   const [reviewWebsite, setReviewWebsite] = useState("");
-  const [busy, setBusy] = useState<"approved" | "rejected" | "name" | null>(null);
+  const [busy, setBusy] = useState<"approved" | "rejected" | null>(null);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
-  const [correcting, setCorrecting] = useState(false);
-  const [fullName, setFullName] = useState(row.full_name);
-  const [reason, setReason] = useState("");
   const state = getApplicationWorkflowState(row, row.payments);
   const payment = row.pay;
   const rowLogs = logs
@@ -404,35 +459,6 @@ function MonitorCard({
     }
   }
 
-  async function correctName(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setBusy("name");
-    setError("");
-    setMessage("");
-    const formData = new FormData(event.currentTarget);
-    try {
-      const response = await apiFetch(`/api/admin/passers/${encodeURIComponent(row.passer_id)}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          full_name: fullName,
-          reason,
-          website: String(formData.get("website") || ""),
-        }),
-      });
-      const data = (await response.json().catch(() => ({}))) as { error?: string };
-      if (!response.ok) throw new Error(data.error || "Could not correct name.");
-      setMessage("Name corrected and added to the audit log.");
-      setCorrecting(false);
-      setReason("");
-      onChanged();
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not correct name.");
-    } finally {
-      setBusy(null);
-    }
-  }
-
   return (
     <article className="rounded-2xl border bg-white p-4 shadow-sm sm:p-5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -451,22 +477,44 @@ function MonitorCard({
         <Detail label="Batch" value={row.batch || "Not assigned"} />
         <Detail label="Applied" value={formatTimestamp(row.applied_at, "Not recorded")} />
         <Detail label="Application" value={row.status} />
+        <Detail label="Payment date" value={payment?.payment_date || "Not provided"} />
+        <Detail label="Payment reference" value={payment?.payment_reference || "Not provided"} />
       </dl>
 
-      {row.testimonial && (
-        <details className="mt-4 rounded-xl bg-slate-50 p-3 text-sm">
-          <summary className="cursor-pointer font-medium text-slate-700">View testimonial</summary>
-          <p className="mt-2 whitespace-pre-wrap leading-6 text-slate-600">{row.testimonial}</p>
-        </details>
-      )}
+      <div className="mt-4 rounded-xl bg-slate-50 p-3 text-sm">
+        <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Testimonial</p>
+        <p className="mt-1 whitespace-pre-wrap break-words leading-6 text-slate-700">
+          {row.testimonial || "No testimonial provided."}
+        </p>
+      </div>
+
+      <details className="mt-4 rounded-xl bg-slate-50 p-3 text-sm">
+        <summary className="cursor-pointer font-medium text-slate-700">View complete application</summary>
+        <div className="mt-3">
+          <ApplicationDetailsView application={row} compact />
+        </div>
+      </details>
 
       <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-sm">
+        <a href={`/api/applications/${encodeURIComponent(row.application_id)}/pdf`} target="_blank" rel="noreferrer" className="font-medium text-teal-700 underline">
+          Membership Application PDF ↗
+        </a>
         {payment?.drive_file_id ? (
           <a href={`/api/documents/${encodeURIComponent(payment.payment_id)}`} target="_blank" rel="noreferrer" className="font-medium text-teal-700 underline">
             View proof securely ↗
           </a>
         ) : (
           <span className="text-slate-400">No proof uploaded</span>
+        )}
+        {row.signature_drive_file_id && (
+          <a href={`/api/applications/${encodeURIComponent(row.application_id)}/signature`} target="_blank" rel="noreferrer" className="font-medium text-teal-700 underline">
+            View enrollment signature ↗
+          </a>
+        )}
+        {state === "approved" && (
+          <a href={`/api/applications/${encodeURIComponent(row.application_id)}/membership-id`} target="_blank" rel="noreferrer" className="font-medium text-teal-700 underline">
+            View membership ID ↗
+          </a>
         )}
         {row.qr_token && (
           <Link href={`/p/${row.qr_token}`} target="_blank" className="font-medium text-teal-700 underline">
@@ -550,56 +598,12 @@ function MonitorCard({
       {message && <p className="mt-4 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">{message}</p>}
       {error && <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
 
-      <div className="mt-5 border-t pt-4">
-        {correcting ? (
-          <form onSubmit={correctName} className="space-y-3 rounded-xl bg-slate-50 p-4">
-            <Honeypot />
-            <h3 className="text-sm font-bold text-slate-800">Correct passer name</h3>
-            <label className="block text-xs font-semibold text-slate-600">
-              Full name
-              <input
-                value={fullName}
-                onChange={(event) => setFullName(event.target.value)}
-                required
-                minLength={2}
-                maxLength={200}
-                className="mt-1 w-full rounded-lg border px-3 py-2 text-sm font-normal outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
-              />
-            </label>
-            <label className="block text-xs font-semibold text-slate-600">
-              Reason for correction
-              <textarea
-                value={reason}
-                onChange={(event) => setReason(event.target.value)}
-                rows={2}
-                maxLength={1000}
-                placeholder="e.g. Corrected spelling after verifying the student record"
-                className="mt-1 w-full rounded-lg border px-3 py-2 text-sm font-normal outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
-              />
-            </label>
-            <div className="flex flex-wrap gap-2">
-              <button type="submit" disabled={busy !== null} className="btn-primary rounded-lg px-4 py-2 text-sm font-medium disabled:opacity-50">
-                {busy === "name" ? "Saving..." : "Save correction"}
-              </button>
-              <button type="button" onClick={() => setCorrecting(false)} className="rounded-lg border px-4 py-2 text-sm font-medium text-slate-600">
-                Cancel
-              </button>
-            </div>
-          </form>
-        ) : (
-          <button
-            type="button"
-            onClick={() => {
-              setCorrecting(true);
-              setFullName(row.full_name);
-              setError("");
-            }}
-            className="text-sm font-medium text-teal-700 underline"
-          >
-            Correct name
-          </button>
-        )}
-      </div>
+      <AdminStudentOverride
+        row={row}
+        passer={passer}
+        programs={programs}
+        onSaved={onChanged}
+      />
 
       {rowLogs.length > 0 && (
         <details className="mt-4 rounded-xl border p-3 text-sm">

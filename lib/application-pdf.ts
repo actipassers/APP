@@ -1,4 +1,5 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
+import { APPLICATION_DETAIL_FIELDS, type ApplicationDetails } from "./application-fields";
 
 export type MembershipApplicationPdfInput = {
   applicationId: string;
@@ -10,6 +11,16 @@ export type MembershipApplicationPdfInput = {
   status?: string;
   appliedAt?: string;
   testimonial?: string;
+  /** Complete editable form values; omitted by legacy/sample callers. */
+  details?: ApplicationDetails;
+  /** Latest proof metadata for the corrected application record. */
+  payment?: {
+    payment_date?: string;
+    payment_reference?: string;
+    status?: string;
+    batch?: string;
+  };
+  pictureConsent?: "yes" | "no" | "";
   sample?: boolean;
 };
 
@@ -232,6 +243,50 @@ export async function buildMembershipApplicationPdf(
         : "No testimonial provided."),
     { size: 10, gap: 12 },
   );
+
+  if (input.details) {
+    ensureSpace(30);
+    y -= 8;
+    page.drawText("APPLICATION DETAILS", {
+      x: MARGIN,
+      y,
+      size: 8,
+      font: bold,
+      color: MUTED,
+    });
+    y -= 18;
+    for (const field of APPLICATION_DETAIL_FIELDS) {
+      drawLabelValue(field.label, input.details[field.key] || "Not provided");
+    }
+  }
+
+  if (input.payment) {
+    ensureSpace(30);
+    y -= 8;
+    page.drawText("PROOF OF PAYMENT", {
+      x: MARGIN,
+      y,
+      size: 8,
+      font: bold,
+      color: MUTED,
+    });
+    y -= 18;
+    drawLabelValue("Payment date", input.payment.payment_date || "Not provided");
+    drawLabelValue("Payment reference", input.payment.payment_reference || "Not provided");
+    drawLabelValue("Proof status", input.payment.status || "Not recorded");
+    if (input.payment.batch) drawLabelValue("Payment batch", input.payment.batch);
+  }
+
+  if (input.pictureConsent) {
+    ensureSpace(42);
+    y -= 8;
+    drawLabelValue(
+      "Picture posting consent",
+      input.pictureConsent === "yes"
+        ? "YES — permission to use the testimonial picture for Facebook/Website posting."
+        : "NO — do not use the testimonial picture for Facebook/Website posting.",
+    );
+  }
 
   ensureSpace(76);
   y -= 8;

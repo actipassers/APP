@@ -133,6 +133,34 @@ assert.strictEqual(monitoring.filterMonitorRows(rows, {
 }).length, 1);
 assert.deepStrictEqual(monitoring.monitoringBatchOptions(rows), ["Batch 154", "Batch 155"]);
 assert.strictEqual(monitoring.monitoringExportRow(rows[0])["Proof status"], "pending");
+assert.deepStrictEqual(
+  monitoring.filterMonitoringQueue(rows, "approved").map((row) => row.application_id),
+  ["A2"],
+);
+assert.deepStrictEqual(
+  monitoring.filterMonitoringQueue(rows, "queue").map((row) => row.application_id),
+  ["A1"],
+);
+assert.strictEqual(monitoring.filterMonitoringQueue(rows, "all").length, rows.length);
+const rejectedRow = {
+  ...application("rejected", "A3"),
+  pay: payment("pending", "PAY3", "A3"),
+  payments: [payment("pending", "PAY3", "A3")],
+};
+assert.strictEqual(monitoring.monitoringQueueTabForRow(rejectedRow), "reject");
+const detailedExport = monitoring.monitoringExportRow({
+  ...rows[0],
+  first_name: "Juan",
+  last_name: "Dela Cruz",
+  pay: {
+    ...rows[0].pay,
+    payment_date: "2026-12-20",
+    payment_reference: "REF-123",
+  },
+});
+assert.strictEqual(detailedExport["First name"], "Juan");
+assert.strictEqual(detailedExport["Payment date"], "2026-12-20");
+assert.strictEqual(detailedExport["Payment reference"], "REF-123");
 
 const mapped = imports.mapPasserRecords([
   { "Full Name": "Juan Dela Cruz", Email: "JUAN@example.com", Program: "NCB Program", Batch: "Batch 154" },

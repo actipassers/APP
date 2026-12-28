@@ -9,7 +9,7 @@ import {
 } from "@/lib/google/sheets";
 import { readPasserFile } from "@/lib/excel";
 import { mapTrackingRecords } from "@/lib/tracking-import";
-import { notificationEmailForOwner } from "@/lib/workflow";
+import { isDraftApplication, notificationEmailForOwner } from "@/lib/workflow";
 import { isHoneypotTriggered, verifyCsrfRequest } from "@/lib/http-security";
 import {
   membershipDashboardUrl,
@@ -65,7 +65,9 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const applications = await listApplications();
+    const applications = (await listApplications()).filter(
+      (application) => !isDraftApplication(application),
+    );
     const mapped = mapTrackingRecords(values, applications);
     if (mapped.items.length === 0) {
       return NextResponse.json(

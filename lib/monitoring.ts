@@ -4,7 +4,30 @@ import type {
   Payment,
   Program,
 } from "./types";
-import { getApplicationWorkflowState } from "./workflow";
+import { getApplicationWorkflowState, isDraftApplication } from "./workflow";
+import { APPLICATION_DETAIL_FIELDS } from "./application-fields";
+
+export type MonitoringQueueTab = "queue" | "approved" | "reject";
+export type MonitoringQueueSelection = MonitoringQueueTab | "all";
+
+/** Queue contains active work; rejected application/proof records stay visible in Reject. */
+export function monitoringQueueTabForRow(row: MonitorRowData): MonitoringQueueTab {
+  if (getApplicationWorkflowState(row, row.payments) === "approved") return "approved";
+  const applicationStatus = row.status.trim().toLowerCase();
+  const paymentStatus = row.pay?.status.trim().toLowerCase();
+  return applicationStatus === "rejected" || paymentStatus === "rejected"
+    ? "reject"
+    : "queue";
+}
+
+/** "all" preserves the legacy unscoped view/export; named tabs scope the rows. */
+export function filterMonitoringQueue(
+  rows: MonitorRowData[],
+  tab: MonitoringQueueSelection,
+): MonitorRowData[] {
+  if (tab === "all") return rows;
+  return rows.filter((row) => monitoringQueueTabForRow(row) === tab);
+}
 
 export type MonitorRowData = Application & {
   pay?: Payment;
@@ -33,15 +56,18 @@ export function buildMonitorRows(
   payments: Payment[],
   passers: Passer[],
 ): MonitorRowData[] {
-  return [...applications]
+  return applications
+    .filter((application) => !isDraftApplication(application))
     .sort((a, b) => b.applied_at.localeCompare(a.applied_at))
     .map((application) => {
       const ownPayments = payments.filter(
         (payment) => payment.application_id === application.application_id,
       );
       const payment = ownPayments[ownPayments.length - 1];
-      const passer = passers.find(
-        (item) => item.passer_id === application.passer_id,
+      const passer = passers.find((item) =>
+        application.passer_id
+          ? item.passer_id === application.passer_id
+          : item.email.trim().toLowerCase() === application.email.trim().toLowerCase(),
       );
       const batch = [
         application.batch,
@@ -123,5 +149,14 @@ export function monitoringExportRow(row: MonitorRowData) {
     "Tracking number": row.tracking_number || "",
     "Tracking URL": row.tracking_url || "",
     Testimonial: row.testimonial,
+    ...Object.fromEntries(
+      APPLICATION_DETAIL_FIELDS.map((field) => [
+        field.label,
+        row[field.key] || "",
+      ]),
+    ),
+    "Payment date": row.pay?.payment_date || "",
+    "Payment reference": row.pay?.payment_reference || "",
+    "Enrollment signature Drive file": row.signature_drive_file_id || "",
   };
 }

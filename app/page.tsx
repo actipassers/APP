@@ -22,7 +22,7 @@ const features = [
 export default function Home() {
   return (
     <main className="min-h-screen bg-[var(--acti-surface)] text-slate-800">
-      <div className="relative overflow-hidden brand-dark text-white">
+      <div className="home-hero relative overflow-hidden text-white">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute -right-40 -top-48 h-[34rem] w-[34rem] rounded-full border border-white/10"
@@ -113,7 +113,7 @@ export default function Home() {
           {features.map((feature) => (
             <article
               key={feature.number}
-              className="flex h-full flex-col rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition hover:-translate-y-1 hover:border-teal-200 hover:shadow-lg hover:shadow-teal-900/5 sm:p-7"
+              className="flex h-full flex-col rounded-2xl border border-teal-100 bg-white p-6 shadow-sm transition hover:-translate-y-1 hover:border-teal-300 hover:shadow-lg hover:shadow-teal-900/5 sm:p-7"
             >
               <div className="flex items-center justify-between">
                 <span className="grid h-10 w-10 place-items-center rounded-xl bg-teal-50 text-sm font-bold text-teal-700">
