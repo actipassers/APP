@@ -57,28 +57,30 @@ export default function SignInButton({ showAlternative = false }: SignInButtonPr
         onClick={() => handleSignIn()}
         disabled={pending}
         aria-busy={pending}
-        className="btn-primary login-signin-button flex w-full items-center justify-center gap-3 rounded-full px-5 py-3.5 text-sm font-semibold transition hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-200 focus-visible:ring-offset-2 focus-visible:ring-offset-white disabled:cursor-wait disabled:opacity-60"
+        className="btn-primary login-signin-button flex w-full items-center justify-center gap-3 rounded-full px-6 py-4 text-[19px] font-bold leading-5 transition hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-200 focus-visible:ring-offset-2 focus-visible:ring-offset-white disabled:cursor-wait disabled:opacity-60"
       >
-        <GoogleIcon />
+        <span className="login-google-icon">
+          <GoogleIcon />
+        </span>
         <span>{pending ? "Connecting to Google…" : "Sign in with Google"}</span>
       </button>
       {showAlternative && (
         <>
-          <p className="mt-5 text-center text-xs text-slate-500">
+          <p className="login-protected mt-5 text-center text-xs">
             Protected by secure verification
           </p>
           <button
             type="button"
             onClick={() => handleSignIn(true)}
             disabled={pending}
-            className="mx-auto mt-4 block text-xs font-medium text-teal-700 transition hover:text-teal-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2 focus-visible:ring-offset-white disabled:cursor-wait disabled:opacity-60"
+            className="login-alternative mx-auto mt-4 block text-xs font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2 focus-visible:ring-offset-transparent disabled:cursor-wait disabled:opacity-60"
           >
             Use another Google account
           </button>
         </>
       )}
       {error && (
-        <p role="alert" className="mt-3 text-sm text-red-700">
+        <p role="alert" className="login-error mt-3 rounded-xl px-3 py-2 text-sm">
           {error}
         </p>
       )}

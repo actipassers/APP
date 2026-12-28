@@ -5,6 +5,7 @@ import {
   addApplication,
   getPasserByEmail,
   listApplications,
+  listPayments,
   updateApplicationDraft,
 } from "@/lib/google/sheets";
 import {
@@ -12,7 +13,13 @@ import {
   verifyCsrfRequest,
 } from "@/lib/http-security";
 import { normalizeApplicationDetails } from "@/lib/application-fields";
-import { isDraftApplication, ownsApplication } from "@/lib/workflow";
+import {
+  canResumeLegacyOnboarding,
+  isDraftApplication,
+  isLegacyOnboardingIncomplete,
+  ownsApplication,
+  selectStudentApplication,
+} from "@/lib/workflow";
 
 export const dynamic = "force-dynamic";
 
@@ -59,23 +66,29 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Answer the picture posting question with YES or NO." }, { status: 400 });
   }
 
-  const owned = (await listApplications()).filter((application) =>
+  const applications = await listApplications();
+  const owned = applications.filter((application) =>
     ownsApplication(application, passer),
   );
-  if (owned.some((application) => !isDraftApplication(application))) {
+  const nonDraft = owned.filter((application) => !isDraftApplication(application));
+  const payments = nonDraft.some(isLegacyOnboardingIncomplete)
+    ? await listPayments()
+    : [];
+  const selected = selectStudentApplication(applications, payments, passer);
+  const resumable = selected && (
+    isDraftApplication(selected) || canResumeLegacyOnboarding(selected, payments)
+  ) ? selected : null;
+  if (selected && !resumable) {
     return NextResponse.json(
       { error: "Your membership application has already been submitted." },
       { status: 400 },
     );
   }
-  const draft = owned
-    .filter(isDraftApplication)
-    .sort((a, b) => b.applied_at.localeCompare(a.applied_at))[0];
 
   try {
-    const application = draft
+    const application = resumable
       ? await updateApplicationDraft(
-          draft.application_id,
+          resumable.application_id,
           { testimonial, pictureConsent },
           passer.email,
         )
@@ -90,7 +103,7 @@ export async function POST(request: NextRequest) {
         });
     revalidatePath("/dashboard");
     revalidatePath("/admin/monitoring");
-    return NextResponse.json({ application }, { status: draft ? 200 : 201 });
+    return NextResponse.json({ application }, { status: resumable ? 200 : 201 });
   } catch (error) {
     return NextResponse.json(
       { error: error instanceof Error ? error.message : "Could not save testimonial" },

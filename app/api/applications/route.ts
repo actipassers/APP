@@ -26,9 +26,11 @@ import {
 } from "@/lib/http-security";
 import {
   canEditApplication,
+  canResumeLegacyOnboarding,
   isDraftApplication,
   ownsApplication,
   paymentsForApplication,
+  selectStudentApplication,
 } from "@/lib/workflow";
 import {
   membershipDashboardUrl,
@@ -265,15 +267,18 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ error: normalized.error }, { status: 400 });
   }
 
-  const ownedApplications = (await listApplications()).filter((item) =>
-    ownsApplication(item, passer),
-  );
-  const application = ownedApplications.find(isDraftApplication) ||
-    [...ownedApplications].sort((a, b) => b.applied_at.localeCompare(a.applied_at))[0];
+  const applications = await listApplications();
+  const payments = await listPayments();
+  const application = selectStudentApplication(applications, payments, passer);
   if (!application) {
     return NextResponse.json({ error: "Apply first" }, { status: 404 });
   }
-  const payments = await listPayments();
+  if (canResumeLegacyOnboarding(application, payments)) {
+    return NextResponse.json(
+      { error: "Save your testimonial and picture consent through guided onboarding before finalizing." },
+      { status: 400 },
+    );
+  }
   const draft = isDraftApplication(application);
   const fullForm = body.form_version === "full";
   const requiresFullForm =

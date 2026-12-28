@@ -12,9 +12,8 @@ import {
 import StudentDashboard from "@/components/StudentDashboard";
 import SignOutButton from "@/components/SignOutButton";
 import {
-  isDraftApplication,
-  ownsApplication,
   ownsAuditRecord,
+  selectStudentApplication,
 } from "@/lib/workflow";
 import { getApplicationDocument } from "@/lib/google/app-data";
 
@@ -54,16 +53,10 @@ export default async function Dashboard() {
     listRenewalLogs(100).catch(() => []),
   ]);
 
-  const applications = allApplications
-    .filter((application) => ownsApplication(application, passer))
-    .sort((a, b) => b.applied_at.localeCompare(a.applied_at));
-  const draft = applications.find(isDraftApplication) || null;
-  const application = applications.find((item) => !isDraftApplication(item)) || null;
-  const activeApplication = draft || application;
-  const applicationIds = new Set(applications.map((item) => item.application_id));
-  const payments = allPayments.filter((payment) =>
-    applicationIds.has(payment.application_id),
-  );
+  const application = selectStudentApplication(allApplications, allPayments, passer);
+  const payments = application
+    ? allPayments.filter((payment) => payment.application_id === application.application_id)
+    : [];
   const ownLogs = activityLogs.filter((log) => ownsAuditRecord(log, passer));
   const ownRenewalLogs = renewalLogs.filter((log) => ownsAuditRecord(log, passer));
   const program = programs.find((item) => item.code === passer.program_code);
@@ -75,7 +68,7 @@ export default async function Dashboard() {
     <StudentDashboard
       passer={passer}
       program={program}
-      application={activeApplication}
+      application={application}
       payments={payments}
       membership={membership}
       logs={ownLogs}

@@ -558,6 +558,90 @@ async function main() {
     /picture consent/,
   );
 
+  // An eligible legacy row is resumed in place, then collects proof and
+  // finalizes without creating a replacement application or losing details.
+  const legacyDraft = await sheets.addApplication({
+    passer_id: "P_legacy_resume",
+    email: "legacy-resume@example.com",
+    program_code: "NCB",
+    batch: "Batch 156",
+    testimonial: "",
+    details: { first_name: "Legacy", course: "Legacy course" },
+  });
+  const resumed = await sheets.updateApplicationDraft(
+    legacyDraft.application_id,
+    { testimonial: "Legacy resumed experience", pictureConsent: "no" },
+    "legacy-resume@example.com",
+  );
+  assert.strictEqual(resumed.application_id, legacyDraft.application_id);
+  assert.strictEqual(resumed.status, "draft");
+  assert.strictEqual(resumed.first_name, "Legacy");
+  assert.strictEqual(resumed.course, "Legacy course");
+  assert.strictEqual(rowObject("applications", "application_id", legacyDraft.application_id).status, "draft");
+  const resumeAudit = tabs.activity_logs.rows[tabs.activity_logs.rows.length - 1];
+  assert.strictEqual(resumeAudit[tabs.activity_logs.headers.indexOf("action")], "application.draft_resumed");
+  const resumedProof = await sheets.addPayment({
+    application_id: legacyDraft.application_id,
+    passer_id: "P_legacy_resume",
+    email: "legacy-resume@example.com",
+    batch: "Batch 156",
+    drive_file_id: "drive-legacy-resumed",
+    file_url: "https://drive.example/legacy-resumed",
+  });
+  assert.strictEqual(resumedProof.application_id, legacyDraft.application_id);
+  assert.strictEqual(rowObject("applications", "application_id", legacyDraft.application_id).status, "draft");
+  const finalizedResumed = await sheets.updateApplicationDetails(
+    legacyDraft.application_id,
+    { details: { course: "Finalized legacy course" }, signatureConfirmed: true },
+    "legacy-resume@example.com",
+  );
+  assert.strictEqual(finalizedResumed.application_id, legacyDraft.application_id);
+  assert.strictEqual(finalizedResumed.status, "pending");
+  assert.strictEqual(finalizedResumed.course, "Finalized legacy course");
+  assert.strictEqual(rowObject("payments", "payment_id", resumedProof.payment_id).application_id, legacyDraft.application_id);
+
+  // Rejected historical proof is not deleted or converted into a fresh draft.
+  const lockedLegacy = await sheets.addApplication({
+    passer_id: "P_legacy_locked",
+    email: "legacy-locked@example.com",
+    program_code: "NCB",
+    batch: "Batch 156",
+    testimonial: "",
+  });
+  const lockedProof = await sheets.addPayment({
+    application_id: lockedLegacy.application_id,
+    passer_id: "P_legacy_locked",
+    email: "legacy-locked@example.com",
+    drive_file_id: "drive-legacy-locked",
+    file_url: "https://drive.example/legacy-locked",
+  });
+  await sheets.reviewApplicationAndProof({
+    applicationId: lockedLegacy.application_id,
+    paymentId: lockedProof.payment_id,
+    decision: "rejected",
+    scope: "proof",
+    reviewer: "admin@example.com",
+    note: "Keep this historical proof locked.",
+  });
+  const lockedBefore = rowObject("applications", "application_id", lockedLegacy.application_id);
+  await assert.rejects(
+    sheets.updateApplicationDraft(
+      lockedLegacy.application_id,
+      { testimonial: "Should not resume", pictureConsent: "yes" },
+      "legacy-locked@example.com",
+    ),
+    /not ready to resume/,
+  );
+  assert.strictEqual(
+    rowObject("applications", "application_id", lockedLegacy.application_id).status,
+    lockedBefore.status,
+  );
+  assert.strictEqual(
+    rowObject("applications", "application_id", lockedLegacy.application_id).testimonial,
+    lockedBefore.testimonial,
+  );
+  assert.strictEqual(rowObject("payments", "payment_id", lockedProof.payment_id).status, "rejected");
+
   // Finalize that same draft, then correct all related records in one operation.
   await sheets.updateApplicationDetails(guidedDraft.application_id, {
     details: { course: "Before override" },

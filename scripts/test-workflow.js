@@ -161,6 +161,101 @@ assert.strictEqual(
   "awaiting_proof",
 );
 
+// Legacy onboarding resumes only an incomplete, unreviewed row with no proof
+// history. Existing proof—even rejected proof—must not be erased or bypassed.
+const incompleteLegacy = {
+  ...application("pending"),
+  application_id: "A_legacy",
+  applied_at: "2026-12-25T00:00:00.000Z",
+  picture_consent: "",
+};
+assert.strictEqual(workflow.canResumeLegacyOnboarding(incompleteLegacy, []), true);
+assert.strictEqual(
+  workflow.canResumeLegacyOnboarding({ ...incompleteLegacy, status: "submitted" }, []),
+  true,
+);
+assert.strictEqual(
+  workflow.canResumeLegacyOnboarding({ ...incompleteLegacy, testimonial: "Ready" }, []),
+  true,
+  "missing consent alone is eligible",
+);
+assert.strictEqual(
+  workflow.canResumeLegacyOnboarding({ ...incompleteLegacy, picture_consent: "yes" }, []),
+  true,
+  "missing testimonial alone is eligible",
+);
+assert.strictEqual(
+  workflow.canResumeLegacyOnboarding(incompleteLegacy, [payment("rejected", "PAY_OLD", "A_legacy")]),
+  false,
+  "rejected historical proof keeps the legacy row locked",
+);
+assert.strictEqual(
+  workflow.canResumeLegacyOnboarding(incompleteLegacy, [payment("pending", "PAY_OTHER", "A_OTHER")]),
+  true,
+  "another application's payment does not lock this row",
+);
+assert.strictEqual(
+  workflow.canResumeLegacyOnboarding({ ...incompleteLegacy, review_note: "Correction requested" }, []),
+  false,
+);
+assert.strictEqual(
+  workflow.canResumeLegacyOnboarding({ ...incompleteLegacy, status: "approved" }, []),
+  false,
+);
+assert.strictEqual(
+  workflow.canResumeLegacyOnboarding({ ...incompleteLegacy, status: "rejected" }, []),
+  false,
+);
+assert.strictEqual(
+  workflow.canResumeLegacyOnboarding({ ...incompleteLegacy, testimonial: "Ready", picture_consent: "no" }, []),
+  false,
+  "complete legacy rows do not rejoin guided onboarding",
+);
+assert.strictEqual(
+  workflow.canResumeLegacyOnboarding(incompleteLegacy, [payment("pending", "PAY_REVIEW", "A_legacy")]),
+  false,
+  "pending review locks the row",
+);
+
+const selectorDraft = {
+  ...application("draft"),
+  application_id: "A_draft",
+  applied_at: "2026-12-26T00:00:00.000Z",
+  testimonial: "Ready",
+  picture_consent: "no",
+};
+assert.strictEqual(
+  workflow.selectStudentApplication([incompleteLegacy], [], owner)?.application_id,
+  "A_legacy",
+);
+assert.strictEqual(
+  workflow.selectStudentApplication([incompleteLegacy, selectorDraft], [], owner)?.application_id,
+  "A_draft",
+  "the newest guided draft is selected when no row is locked",
+);
+assert.strictEqual(
+  workflow.selectStudentApplication([
+    selectorDraft,
+    { ...incompleteLegacy, status: "approved" },
+  ], [], owner)?.application_id,
+  "A_legacy",
+  "a locked non-draft cannot be bypassed by an older draft",
+);
+assert.strictEqual(
+  workflow.selectStudentApplication([
+    { ...incompleteLegacy, passer_id: "P2", email: "other@example.com" },
+  ], [], owner),
+  null,
+  "the selector excludes another passer's row even with a duplicate email",
+);
+assert.strictEqual(
+  workflow.selectStudentApplication([
+    { ...incompleteLegacy, passer_id: "P2" },
+  ], [], owner),
+  null,
+  "a different stable passer ID wins over the session email",
+);
+
 assert.strictEqual(documents.canAccessPaymentDocument(payment("pending"), "MEMBER@example.com", "passer"), true);
 assert.strictEqual(documents.canAccessPaymentDocument(payment("pending"), "other@example.com", "passer"), false);
 assert.strictEqual(documents.canAccessPaymentDocument(payment("pending"), "admin@example.com", "admin"), true);

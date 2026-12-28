@@ -51,14 +51,13 @@ function componentStub(label) {
 
 const routerStub = { useRouter: () => ({ refresh() {} }) };
 const fields = require("../lib/application-fields.ts");
+const workflow = require("../lib/workflow.ts");
+const { isLegacyOnboardingIncomplete } = workflow;
 const Onboarding = loadTsx("components/MembershipOnboarding.tsx", {
   "next/navigation": routerStub,
   "@/lib/client-api": { apiFetch: async () => ({ ok: true, json: async () => ({}) }) },
   "@/lib/application-fields": fields,
-  "@/lib/workflow": {
-    isDraftApplication: (application) => application?.status === "draft",
-    latestPaymentForApplication: () => undefined,
-  },
+  "@/lib/workflow": workflow,
   "./ApplyForm": componentStub("apply form"),
   "./Brand": componentStub("brand"),
   "./PaymentInstructions": componentStub("payment instructions"),
@@ -87,11 +86,23 @@ assert.doesNotMatch(initialHtml, /Requirements checklist/);
 assert.doesNotMatch(initialHtml, /Your testimonial/);
 assert.doesNotMatch(initialHtml, /Upload proof of payment/);
 assert.doesNotMatch(initialHtml, /pdf-like-form/);
+assert.equal(isLegacyOnboardingIncomplete({ status: "pending", testimonial: "", picture_consent: "" }), true);
+assert.equal(isLegacyOnboardingIncomplete({ status: "pending", testimonial: "Ready", picture_consent: "no" }), false);
+assert.equal(isLegacyOnboardingIncomplete({ status: "approved", testimonial: "", picture_consent: "" }), false);
+assert.equal(isLegacyOnboardingIncomplete({ status: "draft", testimonial: "", picture_consent: "" }), false);
 
 const onboardingSource = fs.readFileSync(
   path.join(__dirname, "..", "components/MembershipOnboarding.tsx"),
   "utf8",
 );
+const startPanelSource = onboardingSource.slice(
+  onboardingSource.indexOf('{visibleStep === "start" && ('),
+  onboardingSource.indexOf('{visibleStep === "checklist" && ('),
+);
+assert.match(startPanelSource, /place-items-center/);
+assert.doesNotMatch(startPanelSource, /bg-white|rounded-2xl|shadow-sm/);
+assert.match(onboardingSource, /draft && isDraftApplication\(draft\)/);
+assert.match(onboardingSource, /setCurrentApplication\(data\.application\)/);
 const startTransition = onboardingSource.indexOf('setStep("checklist")');
 const testimonialTransition = onboardingSource.indexOf('setStep("testimonial");');
 const proofTransition = onboardingSource.indexOf('setStep("proof");');
@@ -164,4 +175,86 @@ assert.match(standardHtml, /id="application-testimonial"/);
 assert.match(standardHtml, /name="picture_consent"/);
 assert.doesNotMatch(standardHtml, /pdf-like-form/);
 
-console.log("Guided onboarding and paper-form checks passed.");
+async function testDashboardSelection() {
+  let rows = [];
+  let payments = [];
+  const documentLookups = [];
+  const Dashboard = loadTsx("app/dashboard/page.tsx", {
+    "next/navigation": {
+      redirect: (url) => { throw new Error(`unexpected redirect: ${url}`); },
+    },
+    "@/lib/session": {
+      getSession: async () => ({ user: { email: passer.email, role: "passer" } }),
+    },
+    "@/lib/google/sheets": {
+      getPasserByEmail: async () => passer,
+      getPrograms: async () => [],
+      listApplications: async () => rows,
+      listPayments: async () => payments,
+      getMembershipByPasserId: async () => null,
+      listActivityLogs: async () => [],
+      listRenewalLogs: async () => [],
+    },
+    "@/components/StudentDashboard": componentStub("student dashboard"),
+    "@/components/SignOutButton": componentStub("sign out"),
+    "@/lib/workflow": workflow,
+    "@/lib/google/app-data": {
+      getApplicationDocument: async (applicationId) => {
+        documentLookups.push(applicationId);
+        return { file_url: `https://drive.example/${applicationId}` };
+      },
+    },
+  }).default;
+  const legacy = {
+    ...application,
+    application_id: "A_legacy",
+    status: "pending",
+    applied_at: "2026-12-25T00:00:00.000Z",
+    testimonial: "",
+    picture_consent: "",
+  };
+  const draft = {
+    ...application,
+    application_id: "A_draft",
+    status: "draft",
+    applied_at: "2026-12-26T00:00:00.000Z",
+    testimonial: "Ready",
+    picture_consent: "no",
+  };
+  const other = {
+    ...application,
+    application_id: "A_other",
+    passer_id: "P_other",
+    email: "other@example.com",
+    status: "approved",
+  };
+
+  rows = [legacy, other];
+  payments = [];
+  let element = await Dashboard();
+  assert.strictEqual(element.props.application.application_id, "A_legacy");
+  assert.deepStrictEqual(element.props.payments, []);
+  assert.deepStrictEqual(documentLookups, ["A_legacy"]);
+
+  rows = [legacy, draft, other];
+  payments = [
+    { payment_id: "PAY_draft", application_id: "A_draft", status: "pending" },
+    { payment_id: "PAY_other", application_id: "A_other", status: "pending" },
+  ];
+  documentLookups.length = 0;
+  element = await Dashboard();
+  assert.strictEqual(element.props.application.application_id, "A_draft");
+  assert.deepStrictEqual(
+    element.props.payments.map((payment) => payment.payment_id),
+    ["PAY_draft"],
+  );
+  assert.deepStrictEqual(documentLookups, ["A_draft"]);
+  assert.strictEqual(element.props.applicationPdfUrl, "https://drive.example/A_draft");
+}
+
+testDashboardSelection().then(() => {
+  console.log("Guided onboarding, dashboard selection, and paper-form checks passed.");
+}).catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});

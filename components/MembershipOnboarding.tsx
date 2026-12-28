@@ -5,7 +5,11 @@ import { useRouter } from "next/navigation";
 import type { Application, Passer, Payment, PictureConsent, Program } from "@/lib/types";
 import { apiFetch } from "@/lib/client-api";
 import { normalizePictureConsent } from "@/lib/application-fields";
-import { isDraftApplication, latestPaymentForApplication } from "@/lib/workflow";
+import {
+  canResumeLegacyOnboarding,
+  isDraftApplication,
+  latestPaymentForApplication,
+} from "@/lib/workflow";
 import ApplyForm from "./ApplyForm";
 import Brand from "./Brand";
 import PaymentInstructions from "./PaymentInstructions";
@@ -29,7 +33,12 @@ export default function MembershipOnboarding({
   surveyUrl?: string;
 }) {
   const router = useRouter();
-  const draft = application && isDraftApplication(application) ? application : null;
+  const [currentApplication, setCurrentApplication] = useState(application);
+  useEffect(() => setCurrentApplication(application), [application]);
+  const draft = currentApplication && (
+    isDraftApplication(currentApplication) ||
+    canResumeLegacyOnboarding(currentApplication, payments)
+  ) ? currentApplication : null;
   const [step, setStep] = useState<OnboardingStep>("start");
   const [testimonial, setTestimonial] = useState(application?.testimonial || "");
   const [pictureConsent, setPictureConsent] = useState<PictureConsent | "">(
@@ -88,8 +97,12 @@ export default function MembershipOnboarding({
           picture_consent: pictureConsent,
         }),
       });
-      const data = await response.json().catch(() => ({})) as { error?: string };
+      const data = await response.json().catch(() => ({})) as {
+        error?: string;
+        application?: Application;
+      };
       if (!response.ok) throw new Error(data.error || "Could not save your testimonial.");
+      if (data.application) setCurrentApplication(data.application);
       setStep("proof");
       router.refresh();
     } catch (cause) {
@@ -149,12 +162,12 @@ export default function MembershipOnboarding({
         )}
 
         {visibleStep === "start" && (
-          <section className="mt-5 grid min-h-[22rem] place-items-center rounded-2xl border bg-white p-6 shadow-sm" aria-label="Membership application start">
+          <div className="mt-5 grid min-h-[22rem] place-items-center" aria-label="Membership application start">
             <h1 className="sr-only">Membership application</h1>
             <button type="button" onClick={() => { setStep("checklist"); setError(""); }} className="btn-primary rounded-xl px-10 py-4 text-base font-bold tracking-wide">
               START HERE
             </button>
-          </section>
+          </div>
         )}
 
         {visibleStep === "checklist" && (
@@ -193,7 +206,7 @@ export default function MembershipOnboarding({
                 <p className="text-xs font-semibold uppercase tracking-[0.14em] text-teal-700">Step 1</p>
                 <h2 id="testimonial-heading" className="mt-2 text-xl font-bold text-slate-900">Your testimonial</h2>
               </div>
-              {draft && <StatusBadge status="draft" />}
+              {draft && isDraftApplication(draft) ? <StatusBadge status="draft" /> : null}
             </div>
             <p className="mt-2 text-sm leading-6 text-slate-600">Share your experience with us. A testimonial and your picture consent answer are required before continuing.</p>
             <form onSubmit={saveTestimonial} className="mt-5 space-y-5">

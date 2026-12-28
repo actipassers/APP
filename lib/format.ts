@@ -24,6 +24,7 @@ export function formatActivityAction(action: string): string {
     "application.admin_overridden": "Admin details overridden",
     "application.draft_created": "Guided application started",
     "application.draft_updated": "Guided testimonial updated",
+    "application.draft_resumed": "Legacy application resumed as a draft",
     "passer.admin_overridden": "Admin student details overridden",
     "payment.submitted": "Proof submitted",
     "payment.resubmitted": "Replacement proof submitted",

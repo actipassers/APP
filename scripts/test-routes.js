@@ -810,6 +810,189 @@ async function testExportRoute() {
   assert.strictEqual(forbidden.status, 403);
 }
 
+async function testDraftRoute() {
+  let rows = [];
+  let payments = [];
+  let updates = [];
+  let additions = [];
+  const route = loadRoute("app/api/applications/draft/route.ts", {
+    "@/lib/session": { getSession: async () => studentSession },
+    "@/lib/google/sheets": {
+      getPasserByEmail: async () => passer,
+      listApplications: async () => rows,
+      listPayments: async () => payments,
+      updateApplicationDraft: async (applicationId, input, actorEmail) => {
+        updates.push({ applicationId, input, actorEmail });
+        const current = rows.find((item) => item.application_id === applicationId);
+        return {
+          ...current,
+          status: "draft",
+          testimonial: input.testimonial,
+          picture_consent: input.pictureConsent,
+        };
+      },
+      addApplication: async (input) => {
+        additions.push(input);
+        return { ...application, application_id: "A_new", status: "draft", ...input };
+      },
+    },
+  });
+  const save = () => route.POST(jsonRequest("https://example.com/api/applications/draft", {
+    testimonial: "Resumed experience",
+    picture_consent: "no",
+  }));
+  const legacy = {
+    ...application,
+    application_id: "A_legacy",
+    status: "pending",
+    testimonial: "",
+    picture_consent: "",
+  };
+  const otherApplication = {
+    ...application,
+    application_id: "A_other",
+    passer_id: "P2",
+    email: "other@example.com",
+    status: "approved",
+    testimonial: "Other member",
+    picture_consent: "yes",
+  };
+
+  // Resume the owned legacy row, not another user's locked row.
+  rows = [legacy, otherApplication];
+  payments = [];
+  updates = [];
+  additions = [];
+  let response = await save();
+  assert.strictEqual(response.status, 200);
+  assert.strictEqual(updates.length, 1);
+  assert.strictEqual(updates[0].applicationId, "A_legacy");
+  assert.strictEqual(updates[0].actorEmail, passer.email);
+  assert.strictEqual(additions.length, 0);
+  assert.strictEqual((await bodyOf(response)).application.status, "draft");
+
+  // An existing guided draft wins over an eligible legacy row.
+  rows = [
+    legacy,
+    { ...application, application_id: "A_draft", status: "draft", testimonial: "Ready", picture_consent: "no", applied_at: "2026-12-27T00:00:00.000Z" },
+  ];
+  updates = [];
+  response = await save();
+  assert.strictEqual(response.status, 200);
+  assert.strictEqual(updates[0].applicationId, "A_draft");
+
+  // A row owned only by somebody else is never updated through this endpoint.
+  rows = [{ ...legacy, passer_id: "P2", email: "other@example.com" }];
+  updates = [];
+  additions = [];
+  response = await save();
+  assert.strictEqual(response.status, 201);
+  assert.strictEqual(updates.length, 0);
+  assert.strictEqual(additions.length, 1);
+  assert.strictEqual(additions[0].passer_id, passer.passer_id);
+
+  // Approved, rejected, and complete legacy rows remain locked.
+  for (const locked of [
+    { ...legacy, status: "approved" },
+    { ...legacy, status: "rejected" },
+    { ...legacy, testimonial: "Ready", picture_consent: "no" },
+    { ...legacy, review_note: "Correction requested" },
+  ]) {
+    rows = [locked];
+    payments = [];
+    updates = [];
+    additions = [];
+    response = await save();
+    assert.strictEqual(response.status, 400);
+    assert.strictEqual(updates.length, 0);
+    assert.strictEqual(additions.length, 0);
+  }
+
+  // Both pending and rejected historical proof keep the row out of resume.
+  for (const status of ["pending", "rejected"]) {
+    rows = [legacy];
+    payments = [{ ...payment, application_id: legacy.application_id, status }];
+    updates = [];
+    additions = [];
+    response = await save();
+    assert.strictEqual(response.status, 400);
+    assert.strictEqual(updates.length, 0);
+    assert.strictEqual(additions.length, 0);
+  }
+}
+
+async function testResumedFinalizationRoute() {
+  let rows = [];
+  let payments = [];
+  let updates = [];
+  const route = loadRoute("app/api/applications/route.ts", {
+    "@/lib/session": { getSession: async () => studentSession },
+    "@/lib/google/sheets": {
+      getPasserByEmail: async () => passer,
+      listApplications: async () => rows,
+      listPayments: async () => payments,
+      updateApplicationDetails: async (applicationId, input, actorEmail) => {
+        updates.push({ applicationId, input, actorEmail });
+        return { ...rows.find((item) => item.application_id === applicationId), status: "pending" };
+      },
+      updateApplicationTestimonial: async () => {
+        throw new Error("full-form finalization must use updateApplicationDetails");
+      },
+    },
+  });
+  const resumedDraft = {
+    ...application,
+    application_id: "A_resumed",
+    status: "draft",
+    testimonial: "Resumed experience",
+    picture_consent: "no",
+    signature_drive_file_id: "signature-existing",
+  };
+  const otherDraft = {
+    ...application,
+    application_id: "A_other_draft",
+    passer_id: "P2",
+    email: "other@example.com",
+    status: "draft",
+    testimonial: "Other draft",
+    picture_consent: "yes",
+    applied_at: "2026-12-27T00:00:00.000Z",
+  };
+  const finalize = () => route.PATCH(jsonRequest("https://example.com/api/applications", {
+    form_version: "full",
+    signature_confirmed: true,
+    testimonial: "Resumed experience",
+    picture_consent: "no",
+    first_name: "Juan",
+  }));
+
+  // The resumed row cannot be finalized before its guided draft/proof steps.
+  rows = [{ ...resumedDraft, status: "pending", testimonial: "", picture_consent: "" }];
+  payments = [];
+  updates = [];
+  let response = await finalize();
+  assert.strictEqual(response.status, 400);
+  assert.strictEqual(updates.length, 0);
+
+  // Proof on another application does not satisfy finalization for this draft.
+  rows = [resumedDraft, otherDraft];
+  payments = [{ ...payment, application_id: "A_some_other_application", status: "pending" }];
+  updates = [];
+  response = await finalize();
+  assert.strictEqual(response.status, 400);
+  assert.strictEqual(updates.length, 0);
+
+  // With proof on the selected owned row, PATCH finalizes that same row and
+  // ignores a newer draft belonging to another passer.
+  payments = [{ ...payment, application_id: resumedDraft.application_id, status: "pending" }];
+  response = await finalize();
+  assert.strictEqual(response.status, 200);
+  assert.strictEqual(updates.length, 1);
+  assert.strictEqual(updates[0].applicationId, resumedDraft.application_id);
+  assert.strictEqual(updates[0].actorEmail, passer.email);
+  assert.strictEqual((await bodyOf(response)).application.status, "pending");
+}
+
 async function testApplicationRoute() {
   let added;
   let notifications = 0;
@@ -1161,7 +1344,7 @@ async function testPaymentRoute() {
     "@/lib/session": { getSession: async () => studentSession },
     "@/lib/google/sheets": {
       getPasserByEmail: async () => passer,
-      listApplications: async () => [application],
+      listApplications: async () => [{ ...application, testimonial: "Ready", picture_consent: "no" }],
       listPayments: async () => [],
       listAdminEmails: async () => ["admin@example.com"],
       addPayment: async (input) => {
@@ -1230,16 +1413,21 @@ async function testPaymentRoute() {
   );
 
   let draftPaymentAdded = false;
+  let draftPaymentApplicationId = "";
   const draftRoute = loadRoute("app/api/payments/route.ts", {
     "@/lib/session": { getSession: async () => studentSession },
     "@/lib/google/sheets": {
       getPasserByEmail: async () => passer,
-      listApplications: async () => [{ ...application, status: "draft", testimonial: "Ready", picture_consent: "no" }],
-      listPayments: async () => [],
+      listApplications: async () => [
+        { ...application, status: "draft", testimonial: "Ready", picture_consent: "no" },
+        { ...application, application_id: "A_other_draft", passer_id: "P2", email: "other@example.com", status: "draft", testimonial: "Other", picture_consent: "yes", applied_at: "2026-12-27T00:00:00.000Z" },
+      ],
+      listPayments: async () => [{ ...payment, application_id: "A_other_draft" }],
       listAdminEmails: async () => ["admin@example.com"],
-      addPayment: async () => {
+      addPayment: async (input) => {
         draftPaymentAdded = true;
-        return payment;
+        draftPaymentApplicationId = input.application_id;
+        return { ...payment, application_id: input.application_id };
       },
     },
     "@/lib/google/drive": {
@@ -1251,6 +1439,11 @@ async function testPaymentRoute() {
   );
   assert.strictEqual(draftResponse.status, 201);
   assert.strictEqual(draftPaymentAdded, true, "a completed guided draft must accept proof");
+  assert.strictEqual(
+    draftPaymentApplicationId,
+    application.application_id,
+    "proof must stay on the owned draft, not a newer draft owned by somebody else",
+  );
 
   let incompleteUploads = 0;
   const incompleteRoute = loadRoute("app/api/payments/route.ts", {
@@ -1272,6 +1465,35 @@ async function testPaymentRoute() {
   );
   assert.strictEqual(incompleteResponse.status, 400);
   assert.strictEqual(incompleteUploads, 0);
+
+  // A direct proof POST cannot strand an eligible legacy row with payment
+  // history before the guided testimonial/consent transition has happened.
+  let legacyUploads = 0;
+  let legacyPaymentAdded = false;
+  const legacyRoute = loadRoute("app/api/payments/route.ts", {
+    "@/lib/session": { getSession: async () => studentSession },
+    "@/lib/google/sheets": {
+      getPasserByEmail: async () => passer,
+      listApplications: async () => [{ ...application, status: "pending", testimonial: "", picture_consent: "" }],
+      listPayments: async () => [],
+      addPayment: async () => {
+        legacyPaymentAdded = true;
+        return payment;
+      },
+    },
+    "@/lib/google/drive": {
+      uploadToDrive: async () => {
+        legacyUploads += 1;
+        return { id: "should-not-upload", url: "https://drive.example/legacy" };
+      },
+    },
+  });
+  const legacyResponse = await legacyRoute.POST(
+    formRequest("https://example.com/api/payments", new File([validPng], "proof.png", { type: "image/png" })),
+  );
+  assert.strictEqual(legacyResponse.status, 400);
+  assert.strictEqual(legacyUploads, 0);
+  assert.strictEqual(legacyPaymentAdded, false);
 }
 
 async function testAdminOverrideRoute() {
@@ -1353,6 +1575,8 @@ async function main() {
   await testSignatureRoute();
   await testDocumentRoute();
   await testExportRoute();
+  await testDraftRoute();
+  await testResumedFinalizationRoute();
   await testApplicationRoute();
   await testDetailedApplicationRoute();
   await testApplicationPdfRoute();

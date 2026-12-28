@@ -32,6 +32,22 @@ export function isDraftApplication(
   return application?.status.trim().toLowerCase() === "draft";
 }
 
+/**
+ * Older dashboard forms could submit an application without the guided
+ * testimonial/consent step. Only pending or submitted legacy records with
+ * those missing values should resume onboarding; approved or rejected records
+ * keep their existing review dashboard.
+ */
+export function isLegacyOnboardingIncomplete(
+  application: Pick<Application, "status" | "testimonial" | "picture_consent"> | null | undefined,
+): boolean {
+  if (!application || isDraftApplication(application)) return false;
+  const status = application.status.trim().toLowerCase();
+  if (status !== "pending" && status !== "submitted") return false;
+  const consent = String(application.picture_consent || "").trim().toLowerCase();
+  return !String(application.testimonial || "").trim() || (consent !== "yes" && consent !== "no");
+}
+
 export function paymentsForApplication(
   payments: Payment[],
   applicationId: string,
@@ -186,6 +202,48 @@ export function canUploadProof(
   // new proof can move it back to submitted.
   if (application.status.trim().toLowerCase() === "rejected") return false;
   return !latest || latest.status.trim().toLowerCase() === "rejected";
+}
+
+/**
+ * A legacy pending/submitted row can rejoin the guided flow only while its
+ * missing onboarding fields are editable and it has no proof history. Existing
+ * review feedback, approved records, and rejected historical proof stay locked.
+ */
+export function canResumeLegacyOnboarding(
+  application: Application | null,
+  payments: Payment[],
+): boolean {
+  if (!application || !isLegacyOnboardingIncomplete(application)) return false;
+  if (
+    application.review_note ||
+    application.reviewed_by ||
+    application.reviewed_at ||
+    application.review_scope
+  ) return false;
+  if (paymentsForApplication(payments, application.application_id).length > 0) return false;
+  return canEditApplication(application, payments) && canUploadProof(application, payments);
+}
+
+/**
+ * Select the one owned row that all student workflow entry points must use.
+ * A locked non-draft row takes precedence over a draft so an old approved,
+ * rejected, complete, or pending-review record cannot be bypassed accidentally.
+ * The passer boundary is enforced here as well as by the route callers.
+ */
+export function selectStudentApplication(
+  applications: Application[],
+  payments: Payment[],
+  passer: PasserOwner,
+): Application | null {
+  const sorted = applications
+    .filter((application) => ownsApplication(application, passer))
+    .sort((a, b) => String(b.applied_at || "").localeCompare(String(a.applied_at || "")));
+  const nonDraft = sorted.filter((application) => !isDraftApplication(application));
+  const locked = nonDraft.find(
+    (application) => !canResumeLegacyOnboarding(application, payments),
+  );
+  if (locked) return locked;
+  return sorted.find(isDraftApplication) || nonDraft[0] || null;
 }
 
 /** Pure status transition shared by the Sheets review service and tests. */

@@ -24,9 +24,11 @@ import {
   notifyStudent,
 } from "@/lib/notification-service";
 import {
+  canResumeLegacyOnboarding,
   canUploadProof,
   isDraftApplication,
-  ownsApplication,
+  latestPaymentForApplication,
+  selectStudentApplication,
 } from "@/lib/workflow";
 import { isValidDateOnly } from "@/lib/membership";
 import { normalizePictureConsent } from "@/lib/application-fields";
@@ -52,15 +54,13 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Not a passer" }, { status: 403 });
   }
 
-  const applications = (await listApplications()).filter((application) =>
-    ownsApplication(application, passer),
-  );
-  const application = applications.find(isDraftApplication) || applications.sort((a, b) =>
-    b.applied_at.localeCompare(a.applied_at),
-  )[0];
+  const applications = await listApplications();
+  const payments = await listPayments();
+  const application = selectStudentApplication(applications, payments, passer);
   if (!application) {
     return NextResponse.json({ error: "Apply first" }, { status: 400 });
   }
+  const resumableLegacy = canResumeLegacyOnboarding(application, payments);
   if (
     isDraftApplication(application) &&
     (!application.testimonial.trim() || !normalizePictureConsent(application.picture_consent))
@@ -70,10 +70,13 @@ export async function POST(request: NextRequest) {
       { status: 400 },
     );
   }
-  const payments = await listPayments();
-  const latestPayment = [...payments]
-    .reverse()
-    .find((payment) => payment.application_id === application.application_id);
+  if (resumableLegacy) {
+    return NextResponse.json(
+      { error: "Save your testimonial and picture consent before uploading proof." },
+      { status: 400 },
+    );
+  }
+  const latestPayment = latestPaymentForApplication(payments, application.application_id);
   if (!canUploadProof(application, payments)) {
     return NextResponse.json(
       { error: "This application cannot accept another proof right now." },

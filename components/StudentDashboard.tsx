@@ -15,6 +15,7 @@ import {
 } from "@/lib/membership";
 import {
   canEditApplication,
+  canResumeLegacyOnboarding,
   canUploadProof,
   getApplicationWorkflowState,
   isApplicationApproved,
@@ -106,7 +107,7 @@ export default function StudentDashboard({
     ? `/api/applications/${encodeURIComponent(application.application_id)}/membership-id`
     : "";
 
-  if (!application || isDraftApplication(application)) {
+  if (!application || isDraftApplication(application) || canResumeLegacyOnboarding(application, payments)) {
     return (
       <MembershipOnboarding
         passer={passer}

@@ -25,7 +25,13 @@ import {
   findMembershipForPasser,
   isValidDateOnly,
 } from "../membership";
-import { getReviewTransition, isDraftApplication, ownsApplication } from "../workflow";
+import {
+  canResumeLegacyOnboarding,
+  getReviewTransition,
+  isDraftApplication,
+  isLegacyOnboardingIncomplete,
+  ownsApplication,
+} from "../workflow";
 import { hashPassword, verifyPassword } from "../password";
 import { createWorkloadIdentityAuth } from "./workload-identity";
 import {
@@ -1866,7 +1872,7 @@ export async function addApplication(a: {
   return rec;
 }
 
-/** Update only the guided testimonial step while the application is still a draft. */
+/** Save the guided testimonial, resuming an eligible legacy row as a draft. */
 export async function updateApplicationDraft(
   applicationId: string,
   input: { testimonial: string; pictureConsent: PictureConsent },
@@ -1878,8 +1884,17 @@ export async function updateApplicationDraft(
   );
   if (idx < 0) throw new Error("Application draft not found.");
   const previous = toApplication(rows[idx]);
-  if (previous.status.trim().toLowerCase() !== "draft") {
+  const legacyOnboarding = isLegacyOnboardingIncomplete(previous);
+  if (previous.status.trim().toLowerCase() !== "draft" && !legacyOnboarding) {
     throw new Error("This application has already been submitted.");
+  }
+  if (legacyOnboarding) {
+    const ownPayments = (await listPayments()).filter(
+      (payment) => payment.application_id === applicationId,
+    );
+    if (!canResumeLegacyOnboarding(previous, ownPayments)) {
+      throw new Error("This application is not ready to resume onboarding.");
+    }
   }
   const testimonial = text(input.testimonial).trim();
   if (!testimonial || testimonial.length > 2000) {
@@ -1892,6 +1907,7 @@ export async function updateApplicationDraft(
   if (!pictureConsent) throw new Error("Picture posting consent must be YES or NO.");
   const updated: Application = {
     ...previous,
+    status: legacyOnboarding ? "draft" : previous.status,
     testimonial,
     picture_consent: pictureConsent,
   };
@@ -1902,10 +1918,12 @@ export async function updateApplicationDraft(
     passer_id: previous.passer_id,
     email: previous.email,
     actor_email: actorEmail,
-    action: "application.draft_updated",
-    old_value: previous.testimonial,
-    new_value: updated.testimonial,
-    note: "Guided testimonial and picture consent updated; application remains a draft",
+    action: legacyOnboarding ? "application.draft_resumed" : "application.draft_updated",
+    old_value: legacyOnboarding ? previous.status : previous.testimonial,
+    new_value: legacyOnboarding ? updated.status : updated.testimonial,
+    note: legacyOnboarding
+      ? "Incomplete legacy application resumed as a guided draft; existing details preserved"
+      : "Guided testimonial and picture consent updated; application remains a draft",
   });
   return updated;
 }

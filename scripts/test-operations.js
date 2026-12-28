@@ -23,6 +23,7 @@ const imports = require("../lib/passers-import.ts");
 const trackingImports = require("../lib/tracking-import.ts");
 const excel = require("../lib/excel.ts");
 const email = require("../lib/email.ts");
+const { buildMembershipOverview } = require("../lib/membership-overview.ts");
 
 const application = (status = "pending", id = "A1") => ({
   application_id: id,
@@ -142,6 +143,44 @@ assert.deepStrictEqual(
   ["A1"],
 );
 assert.strictEqual(monitoring.filterMonitoringQueue(rows, "all").length, rows.length);
+// A resumed row is hidden while it is a draft, including after proof upload,
+// then becomes visible to admins only when the same row is finalized.
+const resumedDraft = {
+  ...application("draft", "A_resumed"),
+  testimonial: "Resumed experience",
+  picture_consent: "no",
+};
+const resumedProof = payment("pending", "PAY_resumed", "A_resumed");
+assert.strictEqual(
+  monitoring.buildMonitorRows([resumedDraft], [resumedProof], [passer]).length,
+  0,
+);
+assert.strictEqual(
+  buildMembershipOverview({
+    applications: [resumedDraft],
+    payments: [resumedProof],
+    passers: [passer],
+    memberships: [],
+    programs,
+  }).pendingApplications,
+  0,
+);
+const finalizedResumed = { ...resumedDraft, status: "pending" };
+assert.deepStrictEqual(
+  monitoring.buildMonitorRows([finalizedResumed], [resumedProof], [passer]).map((row) => row.application_id),
+  ["A_resumed"],
+);
+assert.strictEqual(
+  buildMembershipOverview({
+    applications: [finalizedResumed],
+    payments: [resumedProof],
+    passers: [passer],
+    memberships: [],
+    programs,
+  }).pendingApplications,
+  1,
+);
+
 const rejectedRow = {
   ...application("rejected", "A3"),
   pay: payment("pending", "PAY3", "A3"),
