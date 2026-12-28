@@ -16,7 +16,7 @@ export default function DemoPage({
   const view = searchParams.view === "admin" ? "admin" : "student";
 
   return (
-    <main className="min-h-screen bg-[#f3f7f7] text-slate-800">
+    <main className="min-h-screen bg-[var(--acti-surface)] text-slate-800">
       <header className="border-b border-slate-200 bg-white/90">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-4 sm:px-6 lg:px-8">
           <Brand />
@@ -24,7 +24,7 @@ export default function DemoPage({
             <Link href="/" className="rounded-lg px-3 py-2 font-medium text-slate-500 transition hover:bg-slate-100 hover:text-teal-700">
               Back to site
             </Link>
-            <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800 ring-1 ring-inset ring-amber-200">
+            <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600 ring-1 ring-inset ring-slate-200">
               SAMPLE DATA ONLY
             </span>
           </nav>
@@ -32,10 +32,10 @@ export default function DemoPage({
       </header>
 
       <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
-        <section className="rounded-3xl border border-amber-200 bg-gradient-to-br from-amber-50 via-white to-teal-50 p-6 shadow-sm sm:p-8" aria-labelledby="demo-title">
+        <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8" aria-labelledby="demo-title">
           <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
             <div className="max-w-3xl">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-amber-700">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-teal-700">
                 Synthetic preview · no sign-in required
               </p>
               <h1 id="demo-title" className="mt-3 text-3xl font-bold tracking-[-0.04em] text-slate-900 sm:text-4xl">
@@ -45,7 +45,7 @@ export default function DemoPage({
                 Explore both dashboard layouts using fictional students, applications, payments, and membership dates. This page does not read or write the real member Sheet, upload to Drive, or send notifications.
               </p>
             </div>
-            <div className="shrink-0 rounded-2xl border border-amber-200 bg-white/80 px-4 py-3 text-xs leading-5 text-amber-800 shadow-sm">
+            <div className="shrink-0 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs leading-5 text-slate-600 shadow-sm">
               <p className="font-semibold">Read-only demo</p>
               <p className="mt-1">Normal dashboards are unchanged.</p>
             </div>

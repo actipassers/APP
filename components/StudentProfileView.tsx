@@ -43,7 +43,6 @@ export default function StudentProfileView({
   const [passwordError, setPasswordError] = useState("");
   const [passwordBusy, setPasswordBusy] = useState(false);
   const router = useRouter();
-  const color = program?.theme_color || "#0E7490";
   const membershipInfo = getMembershipInfo(membership);
   const membershipLocked = membershipProtected && !membershipUnlocked;
   const customPage = page && (preview || page.status === "published") ? page : null;
@@ -147,10 +146,7 @@ export default function StudentProfileView({
             {customPage?.title && customPage.title !== `${passer.full_name} · ${passer.program_code}` && (
               <p className="mt-1 text-sm font-medium text-slate-600">{customPage.title}</p>
             )}
-            <div
-              className="mt-3 inline-block rounded-full px-3 py-1 text-sm font-medium capitalize"
-              style={{ background: `${color}1a`, color }}
-            >
+            <div className="mt-3 inline-block rounded-full bg-teal-50 px-3 py-1 text-sm font-medium capitalize text-teal-700">
               {membershipLocked
                 ? "Membership information protected"
                 : membershipInfo.isActive

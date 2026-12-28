@@ -21,7 +21,7 @@ const features = [
 
 export default function Home() {
   return (
-    <main className="min-h-screen bg-[#f3f7f7] text-slate-800">
+    <main className="min-h-screen bg-[var(--acti-surface)] text-slate-800">
       <div className="relative overflow-hidden brand-dark text-white">
         <div aria-hidden="true" className="absolute inset-0 bg-grid opacity-40" />
         <div
@@ -55,7 +55,7 @@ export default function Home() {
               </Link>
               <Link
                 href="/login"
-                className="btn-primary inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-200 focus-visible:ring-offset-2 focus-visible:ring-offset-[#073f4a]"
+                className="btn-primary inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-200 focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--acti-dark)]"
               >
                 Member Login
                 <span aria-hidden="true">→</span>

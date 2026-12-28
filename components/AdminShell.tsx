@@ -77,12 +77,6 @@ export default function AdminShell({
           (link) =>
             pathname === link.href || pathname.startsWith(`${link.href}/`),
         )?.label || "Administration";
-  const isMembershipArea =
-    pathname === "/admin/monitoring" ||
-    pathname.startsWith("/admin/monitoring/") ||
-    pathname === "/admin/import" ||
-    pathname.startsWith("/admin/import/");
-
   useEffect(() => {
     setOpen(false);
   }, [pathname]);
@@ -97,7 +91,7 @@ export default function AdminShell({
   }, [open]);
 
   const sidebar = (
-    <div className="flex h-full flex-col bg-gradient-to-b from-[#0e90a2] via-[#0d8c9d] to-[#0c8899] text-white">
+    <div className="brand-dark flex h-full flex-col text-white">
       <div className="border-b border-white/10 px-6 py-6">
         <Brand inverse />
         <p className="mt-5 text-[10px] font-semibold uppercase tracking-[0.22em] text-white/60">
@@ -154,7 +148,7 @@ export default function AdminShell({
   );
 
   return (
-    <div className={`min-h-screen md:flex ${isMembershipArea ? "bg-[#f3f7f7]" : "bg-[#f1f5f9]"}`}>
+    <div className="min-h-screen bg-[var(--acti-surface)] md:flex">
       {open && (
         <button
           type="button"
@@ -187,7 +181,7 @@ export default function AdminShell({
               <MenuIcon open={open} />
             </button>
             <div>
-              <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#0e90a2]">
+              <p className="brand-text text-[10px] font-semibold uppercase tracking-[0.18em]">
                 ACTI Control Center
               </p>
               <p className="mt-0.5 text-sm font-semibold text-slate-800">

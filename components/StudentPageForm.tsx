@@ -87,7 +87,7 @@ export default function StudentPageForm({
             value={passerId}
             onChange={(event) => setPasserId(event.target.value)}
             required
-            className="mt-1 w-full rounded-lg border bg-white px-4 py-2 outline-none focus:ring-2 focus:ring-sky-500"
+            className="mt-1 w-full rounded-lg border bg-white px-4 py-2 outline-none focus:ring-2 focus:ring-teal-500"
           >
             <option value="">Select a passer</option>
             {passers.map((passer) => (
@@ -105,7 +105,7 @@ export default function StudentPageForm({
           value={title}
           onChange={(event) => setTitle(event.target.value)}
           placeholder="Defaults to passer name and program"
-          className="mt-1 w-full rounded-lg border px-4 py-2 outline-none focus:ring-2 focus:ring-sky-500"
+          className="mt-1 w-full rounded-lg border px-4 py-2 outline-none focus:ring-2 focus:ring-teal-500"
         />
       </label>
 
@@ -115,7 +115,7 @@ export default function StudentPageForm({
           value={photoUrl}
           onChange={(event) => setPhotoUrl(event.target.value)}
           placeholder="https://drive.google.com/... or https://..."
-          className="mt-1 w-full rounded-lg border px-4 py-2 outline-none focus:ring-2 focus:ring-sky-500"
+          className="mt-1 w-full rounded-lg border px-4 py-2 outline-none focus:ring-2 focus:ring-teal-500"
         />
         <span className="mt-1 block text-xs font-normal text-slate-400">
           Use a publicly readable Drive image URL. Leave blank for no photo.
@@ -128,7 +128,7 @@ export default function StudentPageForm({
           value={lmsUrl}
           onChange={(event) => setLmsUrl(event.target.value)}
           placeholder="https://lms.example.com/..."
-          className="mt-1 w-full rounded-lg border px-4 py-2 outline-none focus:ring-2 focus:ring-sky-500"
+          className="mt-1 w-full rounded-lg border px-4 py-2 outline-none focus:ring-2 focus:ring-teal-500"
         />
       </label>
 
@@ -139,7 +139,7 @@ export default function StudentPageForm({
           onChange={(event) => setProfileContent(event.target.value)}
           rows={5}
           maxLength={10000}
-          className="mt-1 w-full rounded-lg border px-4 py-2 outline-none focus:ring-2 focus:ring-sky-500"
+          className="mt-1 w-full rounded-lg border px-4 py-2 outline-none focus:ring-2 focus:ring-teal-500"
         />
       </label>
 
@@ -150,7 +150,7 @@ export default function StudentPageForm({
           onChange={(event) => setMembershipContent(event.target.value)}
           rows={5}
           maxLength={10000}
-          className="mt-1 w-full rounded-lg border px-4 py-2 outline-none focus:ring-2 focus:ring-sky-500"
+          className="mt-1 w-full rounded-lg border px-4 py-2 outline-none focus:ring-2 focus:ring-teal-500"
         />
       </label>
 
@@ -186,7 +186,7 @@ export default function StudentPageForm({
               autoComplete="new-password"
               minLength={8}
               maxLength={200}
-              className="mt-1 w-full rounded-lg border px-4 py-2 outline-none focus:ring-2 focus:ring-sky-500"
+              className="mt-1 w-full rounded-lg border px-4 py-2 outline-none focus:ring-2 focus:ring-teal-500"
             />
           </label>
         )}
@@ -201,7 +201,7 @@ export default function StudentPageForm({
           <select
             value={examStatus}
             onChange={(event) => setExamStatus(event.target.value as ExamStatus)}
-            className="mt-1 w-full rounded-lg border bg-white px-4 py-2 outline-none focus:ring-2 focus:ring-sky-500"
+            className="mt-1 w-full rounded-lg border bg-white px-4 py-2 outline-none focus:ring-2 focus:ring-teal-500"
           >
             <option value="not_set">Not set</option>
             <option value="passed">Passed</option>
@@ -214,7 +214,7 @@ export default function StudentPageForm({
             <select
               value={status}
               onChange={(event) => setStatus(event.target.value as StudentPageStatus)}
-              className="mt-1 w-full rounded-lg border bg-white px-4 py-2 outline-none focus:ring-2 focus:ring-sky-500"
+              className="mt-1 w-full rounded-lg border bg-white px-4 py-2 outline-none focus:ring-2 focus:ring-teal-500"
             >
               <option value="draft">Draft</option>
               <option value="published">Published</option>
@@ -236,7 +236,7 @@ export default function StudentPageForm({
         </button>
         <Link href="/admin/pages" className="rounded-lg border px-5 py-2 text-sm font-medium">Cancel</Link>
         {page && (
-          <Link href={`/admin/pages/${page.page_id}/preview`} className="text-sm font-medium text-sky-700 underline">
+          <Link href={`/admin/pages/${page.page_id}/preview`} className="text-sm font-medium text-teal-700 underline">
             Preview page
           </Link>
         )}

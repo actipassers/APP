@@ -74,7 +74,7 @@ export default function MonitorRow({ row }: { row: MonitorRowData }) {
               href={`/api/documents/${encodeURIComponent(payment.payment_id)}`}
               target="_blank"
               rel="noreferrer"
-              className="text-sky-700 underline text-xs"
+              className="text-teal-700 underline text-xs"
             >
               View proof ↗
             </a>
@@ -82,7 +82,7 @@ export default function MonitorRow({ row }: { row: MonitorRowData }) {
             <span className="text-xs text-slate-400">No proof</span>
           )}
           {row.qr_token && (
-            <Link href={`/p/${row.qr_token}`} className="text-sky-700 underline text-xs">
+            <Link href={`/p/${row.qr_token}`} className="text-teal-700 underline text-xs">
               View QR profile
             </Link>
           )}

@@ -148,7 +148,6 @@ function StudentView() {
 
       <section
         className="brand-dark relative overflow-hidden rounded-[2rem] border border-white/10 p-6 text-white shadow-lg shadow-teal-950/10 sm:p-8"
-        style={{ borderTop: `4px solid ${program.theme_color}` }}
         aria-label="Sample student summary"
       >
         <div

@@ -137,7 +137,7 @@ export default function StudentPagesBoard({ rows }: { rows: PageBoardRow[] }) {
         value={query}
         onChange={(event) => setQuery(event.target.value)}
         placeholder="Search passer, email, program, or page title"
-        className="w-full rounded-lg border bg-white px-4 py-2 outline-none focus:ring-2 focus:ring-sky-500"
+        className="w-full rounded-lg border bg-white px-4 py-2 outline-none focus:ring-2 focus:ring-teal-500"
       />
 
       {message && <p className="rounded-lg bg-green-50 p-3 text-sm text-green-800">{message}</p>}

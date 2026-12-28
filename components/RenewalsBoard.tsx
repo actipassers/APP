@@ -168,12 +168,12 @@ export default function RenewalsBoard({ rows }: { rows: RenewalBoardRow[] }) {
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           placeholder="Search name, email, program, or batch"
-          className="w-full rounded-lg border bg-white px-4 py-2 outline-none focus:ring-2 focus:ring-sky-500"
+          className="w-full rounded-lg border bg-white px-4 py-2 outline-none focus:ring-2 focus:ring-teal-500"
         />
         <select
           value={filter}
           onChange={(event) => setFilter(event.target.value)}
-          className="rounded-lg border bg-white px-4 py-2 outline-none focus:ring-2 focus:ring-sky-500"
+          className="rounded-lg border bg-white px-4 py-2 outline-none focus:ring-2 focus:ring-teal-500"
         >
           <option value="all">All statuses</option>
           <option value="expiring">Expiring soon</option>
@@ -186,7 +186,7 @@ export default function RenewalsBoard({ rows }: { rows: RenewalBoardRow[] }) {
           aria-label="Filter by batch"
           value={batchFilter}
           onChange={(event) => setBatchFilter(event.target.value)}
-          className="rounded-lg border bg-white px-4 py-2 outline-none focus:ring-2 focus:ring-sky-500"
+          className="rounded-lg border bg-white px-4 py-2 outline-none focus:ring-2 focus:ring-teal-500"
         >
           <option value="all">All batches</option>
           {batchOptions.map((batch) => <option key={batch} value={batch}>{batch}</option>)}

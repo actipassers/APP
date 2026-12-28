@@ -24,7 +24,7 @@ function LockIllustration() {
           strokeLinejoin="round"
         >
           <path d="M22 28v-7a10 10 0 0 1 20 0v7" stroke="#ffffff" />
-          <rect x="14" y="28" width="36" height="27" rx="7" fill="#0e90a2" stroke="#ffffff" />
+          <rect x="14" y="28" width="36" height="27" rx="7" fill="#159fb0" stroke="#ffffff" />
           <path d="M32 38v7" stroke="#062f3a" />
           <circle cx="32" cy="37" r="2" fill="#062f3a" stroke="none" />
           <circle cx="45" cy="31" r="2" fill="#5eead4" stroke="none" />

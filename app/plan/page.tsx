@@ -3,20 +3,20 @@ import Link from "next/link";
 const stackCards = [
   {
     title: "Next.js on Vercel",
-    color: "text-cyan-700",
-    border: "border-t-cyan-600",
+    color: "text-teal-700",
+    border: "border-t-teal-600",
     lines: ["Own site is primary", "Auto-deploy on git push"],
   },
   {
     title: "Google Sheets",
-    color: "text-green-700",
-    border: "border-t-green-600",
+    color: "text-teal-700",
+    border: "border-t-teal-600",
     lines: ["Passers, memberships, renewals", "Pages and audit logs"],
   },
   {
     title: "Drive + Google Sign-in",
-    color: "text-amber-700",
-    border: "border-t-amber-500",
+    color: "text-teal-700",
+    border: "border-t-teal-500",
     lines: ["Proof-of-payment files", "Registered email login only"],
   },
 ];
@@ -24,8 +24,8 @@ const stackCards = [
 const featureCards = [
   {
     title: "Admin",
-    color: "text-violet-700",
-    border: "border-t-violet-600",
+    color: "text-teal-700",
+    border: "border-t-teal-600",
     lines: [
       "Import passers",
       "Programs and payment review",
@@ -35,8 +35,8 @@ const featureCards = [
   },
   {
     title: "Member",
-    color: "text-blue-700",
-    border: "border-t-blue-600",
+    color: "text-teal-700",
+    border: "border-t-teal-600",
     lines: [
       "Apply + testimonial",
       "Upload proof of payment",
@@ -89,7 +89,7 @@ function Section({
   return (
     <section className="mt-12">
       <div className="flex items-center gap-3 border-b border-slate-200 pb-3">
-        <span className="text-sm font-bold text-cyan-700">{number}</span>
+        <span className="text-sm font-bold text-teal-700">{number}</span>
         <h2 className="text-2xl font-bold text-slate-900">{title}</h2>
       </div>
       <div className="mt-6">{children}</div>
@@ -102,7 +102,7 @@ export default function PlanPage() {
     <main className="min-h-screen bg-slate-50">
       <div className="mx-auto max-w-6xl px-6 py-10">
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <Link href="/" className="text-sm font-medium text-cyan-700 hover:underline">
+          <Link href="/" className="text-sm font-medium text-teal-700 hover:underline">
             ← Back to app
           </Link>
           <a
@@ -115,7 +115,7 @@ export default function PlanPage() {
         </div>
 
         <header className="mt-10">
-          <span className="inline-block rounded-full bg-cyan-100 px-3 py-1 text-xs font-semibold text-cyan-800">
+          <span className="inline-block rounded-full bg-teal-100 px-3 py-1 text-xs font-semibold text-teal-800">
             ARCHITECTURE PLAN
           </span>
           <h1 className="mt-4 text-3xl font-bold tracking-tight text-slate-900 md:text-4xl">
@@ -147,8 +147,8 @@ export default function PlanPage() {
 
         <Section number="3" title="Confirmed workflows">
           <div className="grid gap-5 md:grid-cols-2">
-            <div className="rounded-2xl border border-slate-200 border-t-4 border-t-emerald-600 bg-white p-6 shadow-sm">
-              <h3 className="text-xl font-bold text-emerald-700">Renewals — 24 months</h3>
+            <div className="rounded-2xl border border-slate-200 border-t-4 border-t-teal-600 bg-white p-6 shadow-sm">
+              <h3 className="text-xl font-bold text-teal-700">Renewals — 24 months</h3>
               <ul className="mt-4 space-y-2 text-sm leading-6 text-slate-600">
                 <li>• Active member: extend the old expiry</li>
                 <li>• Expired member: restart from today</li>
@@ -167,8 +167,8 @@ export default function PlanPage() {
           </div>
         </Section>
 
-        <footer className="mt-12 rounded-2xl bg-cyan-50 p-6">
-          <h2 className="text-lg font-bold text-cyan-800">Blogger = UI reference only</h2>
+        <footer className="mt-12 rounded-2xl bg-teal-50 p-6">
+          <h2 className="text-lg font-bold text-teal-800">Blogger = UI reference only</h2>
           <p className="mt-2 text-sm leading-6 text-slate-600">
             No Blogger API, synchronization, migration, or mirroring.
           </p>

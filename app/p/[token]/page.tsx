@@ -1,7 +1,6 @@
 import { notFound } from "next/navigation";
 import {
   getPasserByToken,
-  getPrograms,
   getMembershipByPasserId,
   getStudentPageByPasserId,
   getPagePasswordHash,
@@ -15,7 +14,7 @@ import {
 } from "@/lib/public-profile";
 import GoogleSetupNotice from "@/components/GoogleSetupNotice";
 import QrProfileView from "@/components/QrProfileView";
-import type { Membership, Passer, Program, StudentPage } from "@/lib/types";
+import type { Membership, Passer, StudentPage } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -25,7 +24,6 @@ export default async function PublicProfile({
   params: { token: string };
 }) {
   let passer: Passer | null = null;
-  let programs: Program[] = [];
   let membership: Membership | null = null;
   let page: StudentPage | null = null;
   let loadFailed = false;
@@ -33,10 +31,7 @@ export default async function PublicProfile({
   try {
     passer = await getPasserByToken(params.token);
     if (passer) {
-      [programs, page] = await Promise.all([
-        getPrograms(),
-        getStudentPageByPasserId(passer.passer_id, true),
-      ]);
+      page = await getStudentPageByPasserId(passer.passer_id, true);
     }
   } catch {
     loadFailed = true;
@@ -71,12 +66,9 @@ export default async function PublicProfile({
 
   const membershipLocked = membershipProtected && !membershipUnlocked;
   const canShowMembershipDetails = Boolean(publishedPage) && !membershipLocked;
-  const program = programs.find((item) => item.code === passer.program_code);
-
   return (
     <QrProfileView
       passer={toQrProfilePasser(passer)}
-      programColor={program?.theme_color}
       membership={canShowMembershipDetails ? toPublicMembership(membership) : null}
       membershipSummary={toQrMembershipSummary(membership)}
       page={publishedPage ? toQrProfilePage(publishedPage, canShowMembershipDetails) : null}

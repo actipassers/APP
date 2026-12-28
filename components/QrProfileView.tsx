@@ -18,7 +18,6 @@ import Honeypot from "./Honeypot";
 
 type Props = {
   passer: QrProfilePasser;
-  programColor?: string;
   membership: PublicMembership | null;
   /** Public validity dates only; email and internal membership fields are omitted. */
   membershipSummary: QrMembershipSummary | null;
@@ -46,7 +45,6 @@ function getInitials(name: string) {
  */
 export default function QrProfileView({
   passer,
-  programColor,
   membership,
   membershipSummary,
   page,
@@ -58,7 +56,6 @@ export default function QrProfileView({
   const [passwordError, setPasswordError] = useState("");
   const [passwordBusy, setPasswordBusy] = useState(false);
   const router = useRouter();
-  const color = programColor || "#0E7490";
   // The summary keeps validity/status visible on the QR destination even when
   // additional page membership content is password protected.
   const publicMembership = membership || membershipSummary;
@@ -130,7 +127,7 @@ export default function QrProfileView({
   return (
     <main className="student-portal min-h-screen px-4 py-6 sm:p-6">
       <div className="mx-auto w-full max-w-xl overflow-hidden rounded-2xl border bg-white shadow">
-        <header className="brand-dark px-6 py-8 text-center text-white" style={{ borderTop: `4px solid ${color}` }}>
+        <header className="brand-dark border-t-4 border-[var(--acti-primary)] px-6 py-8 text-center text-white">
           {page?.photo_url ? (
             <div className="mx-auto mb-5 h-32 w-32">
               {/* eslint-disable-next-line @next/next/no-img-element */}

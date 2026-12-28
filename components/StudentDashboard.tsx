@@ -67,7 +67,6 @@ export default function StudentDashboard({
   applicationPdfUrl?: string;
   driveConfigured?: boolean;
 }) {
-  const color = program?.theme_color || "#0E7490";
   const workflow = getApplicationWorkflowState(application, payments);
   const approved = isApplicationApproved(application, payments);
   const canEdit = canEditApplication(application, payments);
@@ -101,7 +100,7 @@ export default function StudentDashboard({
 
   return (
     <main className="student-portal min-h-screen text-slate-800">
-      <div className="h-1.5" style={{ backgroundColor: color }} />
+      <div className="brand-primary h-1.5" />
       <header className="sticky top-0 z-20 border-b border-white/80 bg-white/85 backdrop-blur-xl">
         <div className="mx-auto flex max-w-5xl flex-col gap-4 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <Brand />
