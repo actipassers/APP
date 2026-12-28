@@ -21,41 +21,40 @@ const features = [
 
 export default function Home() {
   return (
-    <main className="min-h-screen bg-white text-slate-800">
-      <div className="relative overflow-hidden bg-white text-slate-800">
-        <div aria-hidden="true" className="absolute inset-0 bg-grid opacity-60" />
+    <main className="min-h-screen bg-[var(--acti-surface)] text-slate-800">
+      <div className="relative overflow-hidden brand-dark text-white">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -right-40 -top-48 h-[34rem] w-[34rem] rounded-full border border-teal-200/60"
+          className="pointer-events-none absolute -right-40 -top-48 h-[34rem] w-[34rem] rounded-full border border-white/10"
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -right-24 -top-32 h-[25rem] w-[25rem] rounded-full border border-teal-200/60"
+          className="pointer-events-none absolute -right-24 -top-32 h-[25rem] w-[25rem] rounded-full border border-white/10"
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -bottom-56 -left-40 h-[30rem] w-[30rem] rounded-full bg-teal-300/10 blur-3xl"
+          className="pointer-events-none absolute -bottom-56 -left-40 h-[30rem] w-[30rem] rounded-full bg-teal-400/10 blur-3xl"
         />
 
         <div className="relative mx-auto max-w-7xl px-6 sm:px-8 lg:px-10">
-          <header className="flex flex-wrap items-center justify-between gap-3 border-b border-teal-100 py-5">
-            <Brand />
+          <header className="flex flex-wrap items-center justify-between gap-3 border-b border-white/20 py-5">
+            <Brand inverse />
             <nav aria-label="Main navigation" className="flex items-center gap-2 sm:gap-4">
               <Link
                 href="/apply"
-                className="rounded-xl px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-teal-50 hover:text-teal-800"
+                className="rounded-xl px-3 py-2 text-sm font-medium text-teal-50 transition hover:bg-white/10 hover:text-white"
               >
                 Application guide
               </Link>
               <Link
                 href="/demo"
-                className="rounded-xl px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-teal-50 hover:text-teal-800"
+                className="rounded-xl px-3 py-2 text-sm font-medium text-teal-50 transition hover:bg-white/10 hover:text-white"
               >
                 Sample overview
               </Link>
               <Link
                 href="/login"
-                className="btn-light inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2 focus-visible:ring-offset-white"
+                className="btn-light inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-200 focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--acti-dark)]"
               >
                 Member Login
                 <span aria-hidden="true">→</span>
@@ -64,33 +63,33 @@ export default function Home() {
           </header>
 
           <section className="mx-auto max-w-4xl py-16 text-center sm:py-20 lg:py-24">
-            <span className="inline-flex items-center gap-2 rounded-full border border-teal-200 bg-teal-50 px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-teal-800 shadow-sm">
-              <span className="h-1.5 w-1.5 rounded-full bg-teal-500" />
+            <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-teal-100 shadow-sm">
+              <span className="h-1.5 w-1.5 rounded-full bg-teal-200" />
               ACTI Membership Portal
             </span>
-            <h1 className="mt-7 text-4xl font-bold leading-[1.08] tracking-[-0.055em] text-slate-900 sm:text-5xl lg:text-6xl">
+            <h1 className="mt-7 text-4xl font-bold leading-[1.08] tracking-[-0.055em] text-white sm:text-5xl lg:text-6xl">
               For Our Program Passers
-              <span className="text-teal-600">.</span>
+              <span className="text-teal-200">.</span>
             </h1>
-            <p className="mx-auto mt-6 max-w-2xl text-base leading-8 text-slate-600 sm:text-lg">
+            <p className="mx-auto mt-6 max-w-2xl text-base leading-8 text-teal-50/75 sm:text-lg">
               Apply for membership, upload your proof securely, and keep your
               certificate and membership ID in one place.
             </p>
             <div className="mt-9 flex flex-col justify-center gap-3 sm:flex-row">
               <Link
                 href="/login"
-                className="btn-light inline-flex items-center justify-center gap-2 rounded-xl px-6 py-3.5 text-sm font-semibold shadow-lg shadow-teal-950/10 transition hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2 focus-visible:ring-offset-white"
+                className="btn-light inline-flex items-center justify-center gap-2 rounded-xl px-6 py-3.5 text-sm font-semibold shadow-lg shadow-teal-950/10 transition hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-200 focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--acti-dark)]"
               >
                 Sign in as Passer
                 <span aria-hidden="true">→</span>
               </Link>
             </div>
-            <div className="mt-8 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs font-medium text-slate-500">
+            <div className="mt-8 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs font-medium text-teal-100/70">
               <span className="inline-flex items-center gap-2">
-                <span className="h-1.5 w-1.5 rounded-full bg-teal-500" />
+                <span className="h-1.5 w-1.5 rounded-full bg-teal-200" />
                 Secure Google sign-in
               </span>
-              <span className="text-slate-400">Registered passers only</span>
+              <span className="text-teal-100/60">Registered passers only</span>
             </div>
           </section>
         </div>
