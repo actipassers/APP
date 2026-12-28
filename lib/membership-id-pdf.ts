@@ -289,4 +289,3 @@ export async function buildMembershipIdPdf(input: MembershipIdPdfInput): Promise
 
   return Buffer.from(await pdf.save({ useObjectStreams: false }));
 }
-
