@@ -66,7 +66,7 @@ export default async function Login({
           : "";
 
   return (
-    <main className="login-page relative min-h-screen overflow-hidden px-4 py-4 text-white sm:px-6 sm:py-6">
+    <main className="login-page relative min-h-screen overflow-hidden px-4 py-4 text-slate-800 sm:px-6 sm:py-6">
       <div aria-hidden="true" className="login-grid absolute inset-0" />
       <div
         aria-hidden="true"

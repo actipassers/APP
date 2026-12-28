@@ -88,11 +88,11 @@ body {
   background-color: var(--acti-primary-hover);
 }
 
-/* Subtle texture for the public hero sections. */
+/* Subtle teal grid for the white public environments. */
 .bg-grid {
   background-image:
-    linear-gradient(rgba(255, 255, 255, 0.055) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.055) 1px, transparent 1px);
+    linear-gradient(rgba(21, 159, 176, 0.14) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(21, 159, 176, 0.14) 1px, transparent 1px);
   background-size: 36px 36px;
 }
 
@@ -103,18 +103,19 @@ body {
   font-family: var(--font-poppins);
 }
 
-/* Compact, dark-teal login surfaces matching the shared brand palette. */
+/* White public environment with teal lines; the card keeps its teal panels. */
 .login-page {
   background:
-    radial-gradient(circle at 12% 8%, rgba(21, 159, 176, 0.22), transparent 32rem),
-    radial-gradient(circle at 92% 92%, rgba(21, 159, 176, 0.14), transparent 34rem),
-    var(--acti-deep);
+    radial-gradient(circle at 12% 8%, rgba(21, 159, 176, 0.10), transparent 32rem),
+    radial-gradient(circle at 92% 92%, rgba(21, 159, 176, 0.08), transparent 34rem),
+    #fff;
+  box-shadow: inset 0 0 0 1px rgba(21, 159, 176, 0.18);
 }
 
 .login-grid {
   background-image:
-    linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+    linear-gradient(rgba(21, 159, 176, 0.14) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(21, 159, 176, 0.14) 1px, transparent 1px);
   background-size: 36px 36px;
   mask-image: linear-gradient(to bottom, black, transparent 88%);
 }
