@@ -111,7 +111,7 @@ export default function AdminShell({
               onClick={() => setOpen(false)}
               className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-normal leading-5 transition ${
                 active
-                  ? "bg-white text-[#16879a] shadow-sm"
+                  ? "bg-white text-[#137788] shadow-sm"
                   : "text-white/80 hover:bg-white/10 hover:text-white"
               }`}
             >
@@ -130,7 +130,7 @@ export default function AdminShell({
           ← Back to site
         </Link>
         <div className="mt-3 flex items-center gap-3 rounded-xl bg-white/15 px-3 py-3">
-          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-teal-100 text-xs font-bold text-[#16879a]">
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-teal-100 text-xs font-bold text-[#137788]">
             AA
           </span>
           <div className="min-w-0">

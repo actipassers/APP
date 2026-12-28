@@ -8,9 +8,11 @@ import Honeypot from "./Honeypot";
 export default function ProofUpload({
   resubmission = false,
   onContinue,
+  continueLabel = "Next: Edit Apply Membership form",
 }: {
   resubmission?: boolean;
   onContinue?: () => void;
+  continueLabel?: string;
 }) {
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
@@ -71,7 +73,7 @@ export default function ProofUpload({
         )}
         {onContinue && (
           <button type="button" onClick={onContinue} className="btn-primary mt-4 rounded-xl px-5 py-3 text-sm font-semibold">
-            Next: Edit Apply Membership form
+            {continueLabel}
           </button>
         )}
       </div>

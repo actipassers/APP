@@ -18,7 +18,8 @@
     "test:operations": "node scripts/test-operations.js",
     "test:sheets-workflow": "node scripts/test-sheets-workflow.js",
     "test:routes": "node scripts/test-routes.js",
-    "test:app-features": "node scripts/test-app-features.js"
+    "test:app-features": "node scripts/test-app-features.js",
+    "test:onboarding": "node scripts/test-onboarding-flow.js"
   },
   "dependencies": {
     "@fontsource/poppins": "^6.0.0",

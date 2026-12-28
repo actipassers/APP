@@ -9,6 +9,7 @@ import {
   APPLICATION_DETAIL_FIELDS,
   emptyApplicationDetails,
   applicationDetailValue,
+  normalizePictureConsent,
   type ApplicationDetailKey,
   type ApplicationDetails,
 } from "@/lib/application-fields";
@@ -43,6 +44,7 @@ export default function ApplyForm({
   finalizeDraft = false,
   requireOnboardingConsent = false,
   consentEditable = false,
+  pdfLike = false,
 }: {
   surveyUrl?: string;
   initialTestimonial?: string;
@@ -58,13 +60,15 @@ export default function ApplyForm({
   requireOnboardingConsent?: boolean;
   /** Let a student update an already recorded consent without making legacy forms required. */
   consentEditable?: boolean;
+  /** Present the guided final step as a paper-like membership application. */
+  pdfLike?: boolean;
 }) {
   const [details, setDetails] = useState<ApplicationDetails>(() => initialDetails(application, initialEmail));
   const [testimonial, setTestimonial] = useState(application?.testimonial ?? initialTestimonial);
   const [signatureFile, setSignatureFile] = useState<File | null>(null);
   const [signatureConfirmed, setSignatureConfirmed] = useState(Boolean(application?.signature_confirmed));
   const [pictureConsent, setPictureConsent] = useState<PictureConsent | "">(
-    application?.picture_consent || "",
+    normalizePictureConsent(application?.picture_consent),
   );
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
@@ -79,7 +83,7 @@ export default function ApplyForm({
       setDetails(initialDetails(application, initialEmail));
       setTestimonial(application?.testimonial ?? initialTestimonial);
       setSignatureConfirmed(Boolean(application?.signature_confirmed));
-      setPictureConsent(application?.picture_consent || "");
+      setPictureConsent(normalizePictureConsent(application?.picture_consent));
     }
   }, [application, done, initialEmail, initialTestimonial]);
 
@@ -92,6 +96,9 @@ export default function ApplyForm({
       const formData = new FormData(event.currentTarget as HTMLFormElement);
       formData.set("form_version", "full");
       formData.set("signature_confirmed", String(signatureConfirmed));
+      // The guided flow collects the testimonial before this paper form. Send
+      // the saved value without rendering a duplicate editable control here.
+      if (pdfLike) formData.set("testimonial", testimonial);
       if (requireOnboardingConsent || consentEditable) {
         formData.set("picture_consent", pictureConsent);
       } else {
@@ -147,19 +154,49 @@ export default function ApplyForm({
   }
 
   return (
-    <form id="membership-application-form" onSubmit={submit} className="space-y-5">
+    <form id="membership-application-form" onSubmit={submit} className={pdfLike ? "pdf-like-form space-y-5" : "space-y-5"}>
       <Honeypot />
       <input type="hidden" name="form_version" value="full" />
-      <div>
-        <h3 className="text-sm font-semibold text-slate-800">Membership application</h3>
-        <p className="mt-1 text-xs leading-5 text-slate-500">
-          {program?.display_name || "Complete the fields from your membership application form."}
-        </p>
-      </div>
+      {pdfLike ? (
+        <div className="pdf-paper-header">
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <p className="text-2xl font-bold tracking-tight text-teal-800">ACTI.</p>
+              <p className="mt-1 text-[9px] font-semibold uppercase tracking-[0.22em] text-slate-500">Control Center</p>
+            </div>
+            <p className="text-right text-[9px] font-semibold uppercase tracking-[0.16em] text-teal-700">Membership portal</p>
+          </div>
+          <div className="mt-7 border-t border-teal-200 pt-5">
+            <p className="text-xl font-bold tracking-tight text-slate-900">Membership Application</p>
+            <p className="mt-1 text-xs leading-5 text-slate-500">
+              {program?.display_name || "Complete the fields from your membership application form."}
+            </p>
+          </div>
+          <div className="mt-5 grid gap-3 text-xs sm:grid-cols-2">
+            <div>
+              <p className="pdf-field-label">Applicant name</p>
+              <p className="mt-1 font-medium text-slate-800">
+                {[details.first_name, details.last_name].filter(Boolean).join(" ") || "Fill in your name below"}
+              </p>
+            </div>
+            <div>
+              <p className="pdf-field-label">Application ID</p>
+              <p className="mt-1 break-all font-medium text-slate-800">{application?.application_id || "New application"}</p>
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div>
+          <h3 className="text-sm font-semibold text-slate-800">Membership application</h3>
+          <p className="mt-1 text-xs leading-5 text-slate-500">
+            {program?.display_name || "Complete the fields from your membership application form."}
+          </p>
+        </div>
+      )}
 
       {SECTIONS.map((section) => (
-        <fieldset key={section} className="rounded-xl border border-slate-200 p-4">
-          <legend className="px-1 text-xs font-bold uppercase tracking-[0.1em] text-slate-500">{section}</legend>
+        <fieldset key={section} className={pdfLike ? "pdf-form-section" : "rounded-xl border border-slate-200 p-4"}>
+          <legend className={pdfLike ? "pdf-section-label" : "px-1 text-xs font-bold uppercase tracking-[0.1em] text-slate-500"}>{section}</legend>
           <div className="grid gap-4 sm:grid-cols-2">
             {APPLICATION_DETAIL_FIELDS.filter((field) => field.section === section).map((field) => (
               <FormField
@@ -174,9 +211,32 @@ export default function ApplyForm({
         </fieldset>
       ))}
 
-      <fieldset className="rounded-xl border border-slate-200 p-4">
-        <legend className="px-1 text-xs font-bold uppercase tracking-[0.1em] text-slate-500">Signature and certification</legend>
+      {pdfLike && (
+        <section className="pdf-saved-details" aria-label="Saved testimonial and picture consent">
+          <h3 className="pdf-section-label">Testimonial &amp; picture consent</h3>
+          <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-slate-700">
+            {testimonial || "No testimonial provided."}
+          </p>
+          <p className="mt-3 text-xs leading-5 text-slate-600">
+            Can we use your picture for posting of testimonials in our Facebook/Website?{" "}
+            <strong className="text-teal-800">{pictureConsent ? pictureConsent.toUpperCase() : "Not recorded"}</strong>
+          </p>
+        </section>
+      )}
+
+      <fieldset className={pdfLike ? "pdf-form-section" : "rounded-xl border border-slate-200 p-4"}>
+        <legend className={pdfLike ? "pdf-section-label" : "px-1 text-xs font-bold uppercase tracking-[0.1em] text-slate-500"}>Signature and certification</legend>
         <div className="space-y-4">
+          {pdfLike && (
+            <div className="max-w-sm">
+              <FormField
+                fieldKey="date_accomplished"
+                value={details.date_accomplished || ""}
+                required
+                onChange={(value) => setDetails((current) => ({ ...current, date_accomplished: value }))}
+              />
+            </div>
+          )}
           {application?.signature_drive_file_id && !isDraftApplication(application) && (
             <a
               href={`/api/applications/${encodeURIComponent(application.application_id)}/signature`}
@@ -231,6 +291,7 @@ export default function ApplyForm({
         </div>
       </fieldset>
 
+      {!pdfLike && (
       <div id="application-testimonial">
         <div className="flex items-center justify-between gap-3">
           <label htmlFor={editing ? "edit-testimonial" : "testimonial"} className="block text-sm font-medium text-slate-700">
@@ -250,7 +311,8 @@ export default function ApplyForm({
           className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 text-sm leading-6 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
         />
       </div>
-      {(requireOnboardingConsent || consentEditable) && (
+      )}
+      {!pdfLike && (requireOnboardingConsent || consentEditable) && (
         <fieldset className="rounded-xl border border-teal-200 bg-teal-50 p-4">
           <legend className="px-1 text-sm font-semibold leading-6 text-teal-900">
             Can we use your picture for posting of testimonials in our Facebook/Website?
@@ -274,7 +336,7 @@ export default function ApplyForm({
           <p className="mt-3 text-xs leading-5 text-teal-800">Please answer YES or NO only. Your answer is saved with your testimonial; choosing NO means we will not use your picture for posting.</p>
         </fieldset>
       )}
-      {surveyUrl && (
+      {!pdfLike && surveyUrl && (
         <a
           href={surveyUrl}
           target="_blank"

@@ -13,19 +13,7 @@ import ProofUpload from "./ProofUpload";
 import SignOutButton from "./SignOutButton";
 import StatusBadge from "./StatusBadge";
 
-type OnboardingStep = "welcome" | "testimonial" | "proof" | "application";
-
-function startingStep(application: Application | null, payments: Payment[]): OnboardingStep {
-  if (!application || !isDraftApplication(application)) return "welcome";
-  if (!application.testimonial.trim() || !normalizePictureConsent(application.picture_consent)) {
-    // Always show the readiness checklist and START HERE before the first
-    // testimonial entry, including when an empty draft already exists.
-    return "welcome";
-  }
-  const payment = latestPaymentForApplication(payments, application.application_id);
-  if (!payment || payment.status.trim().toLowerCase() === "rejected") return "proof";
-  return "application";
-}
+type OnboardingStep = "start" | "checklist" | "testimonial" | "proof" | "application";
 
 export default function MembershipOnboarding({
   passer,
@@ -42,7 +30,7 @@ export default function MembershipOnboarding({
 }) {
   const router = useRouter();
   const draft = application && isDraftApplication(application) ? application : null;
-  const [step, setStep] = useState<OnboardingStep>(() => startingStep(application, payments));
+  const [step, setStep] = useState<OnboardingStep>("start");
   const [testimonial, setTestimonial] = useState(application?.testimonial || "");
   const [pictureConsent, setPictureConsent] = useState<PictureConsent | "">(
     normalizePictureConsent(application?.picture_consent),
@@ -75,7 +63,7 @@ export default function MembershipOnboarding({
   const visibleStep: OnboardingStep = step === "application" && !hasUsableProof
     ? "proof"
     : step;
-  const currentStep = visibleStep === "welcome" || visibleStep === "testimonial"
+  const currentStep = visibleStep === "start" || visibleStep === "checklist" || visibleStep === "testimonial"
     ? 0
     : visibleStep === "proof" ? 1 : 2;
   const ownPayments = draft
@@ -124,6 +112,8 @@ export default function MembershipOnboarding({
       </header>
 
       <div className="mx-auto max-w-3xl px-4 py-6 sm:px-6 sm:py-8">
+        {visibleStep !== "start" && (
+          <>
         <section className="brand-hero relative overflow-hidden rounded-[2rem] border border-white/25 p-6 text-white shadow-sm sm:p-8">
           <div aria-hidden="true" className="student-hero-gloss pointer-events-none absolute inset-0" />
           <div className="relative z-10">
@@ -139,7 +129,7 @@ export default function MembershipOnboarding({
         <ol className="mt-5 grid gap-3 sm:grid-cols-3" aria-label="Membership onboarding steps">
           {["Testimonial", "Proof of payment", "Membership application"].map((label, index) => {
             const complete = index < currentStep;
-            const current = index === currentStep && visibleStep !== "welcome";
+            const current = index === currentStep;
             return (
               <li key={label} className={`rounded-xl border p-4 ${complete ? "border-emerald-200 bg-emerald-50/60" : current ? "border-teal-300 bg-teal-50" : "border-slate-200 bg-white"}`}>
                 <div className="flex items-center gap-3">
@@ -155,13 +145,24 @@ export default function MembershipOnboarding({
             );
           })}
         </ol>
+          </>
+        )}
 
-        {visibleStep === "welcome" && (
-          <section className="mt-5 rounded-2xl border bg-white p-5 shadow-sm sm:p-7" aria-labelledby="start-heading">
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-teal-700">Start here</p>
-            <h2 id="start-heading" className="mt-2 text-xl font-bold text-slate-900">Are you ready with your testimonial?</h2>
+        {visibleStep === "start" && (
+          <section className="mt-5 grid min-h-[22rem] place-items-center rounded-2xl border bg-white p-6 shadow-sm" aria-label="Membership application start">
+            <h1 className="sr-only">Membership application</h1>
+            <button type="button" onClick={() => { setStep("checklist"); setError(""); }} className="btn-primary rounded-xl px-10 py-4 text-base font-bold tracking-wide">
+              START HERE
+            </button>
+          </section>
+        )}
+
+        {visibleStep === "checklist" && (
+          <section className="mt-5 rounded-2xl border bg-white p-5 shadow-sm sm:p-7" aria-labelledby="checklist-heading">
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-teal-700">Before you begin</p>
+            <h2 id="checklist-heading" className="mt-2 text-xl font-bold text-slate-900">Requirements checklist</h2>
             <p className="mt-2 text-sm leading-6 text-slate-600">
-              Review this short checklist. After your testimonial and picture consent, upload your proof of payment, then complete your editable membership application.
+              Review this short checklist. After your testimonial and picture consent, upload your proof of payment, then complete your membership application.
             </p>
             <ul className="mt-5 space-y-3 text-sm text-slate-700">
               {[
@@ -175,8 +176,12 @@ export default function MembershipOnboarding({
                 </li>
               ))}
             </ul>
+            <div className="mt-5 rounded-xl border border-teal-200 bg-teal-50 p-4" role="note">
+              <h3 className="text-sm font-semibold text-teal-900">Enrollment signature reminder</h3>
+              <p className="mt-1 text-sm leading-6 text-teal-800">The signature submitted during enrollment will be used on your membership ID.</p>
+            </div>
             <button type="button" onClick={() => { setStep("testimonial"); setError(""); }} className="btn-primary mt-6 w-full rounded-xl px-5 py-3 text-sm font-semibold sm:w-auto">
-              START HERE
+              Next: Testimonial
             </button>
           </section>
         )}
@@ -215,7 +220,6 @@ export default function MembershipOnboarding({
                 <button disabled={busy || !testimonial.trim() || !pictureConsent} className="btn-primary rounded-xl px-5 py-3 text-sm font-semibold disabled:opacity-50">
                   {busy ? "Saving..." : "Next: Upload proof of payment"}
                 </button>
-                {draft && hasUsableProof && <button type="button" onClick={continueToApplication} className="rounded-xl border border-slate-200 px-5 py-3 text-sm font-medium text-slate-600">Back to application</button>}
               </div>
             </form>
           </section>
@@ -236,15 +240,14 @@ export default function MembershipOnboarding({
                 <div className="rounded-xl bg-emerald-50 p-4 text-sm text-emerald-800">
                   <p className="font-semibold">Proof of payment is saved.</p>
                   <p className="mt-1 leading-6">You can continue to the editable membership application now.</p>
-                  <button type="button" onClick={continueToApplication} className="btn-primary mt-4 rounded-xl px-5 py-3 text-sm font-semibold">Next: Edit Apply Membership form</button>
+                  <button type="button" onClick={continueToApplication} className="btn-primary mt-4 rounded-xl px-5 py-3 text-sm font-semibold">Next: Membership application</button>
                 </div>
               ) : (
-                <ProofUpload resubmission={latestStatus === "rejected"} onContinue={continueToApplication} />
+                <ProofUpload resubmission={latestStatus === "rejected"} onContinue={continueToApplication} continueLabel="Next: Membership application" />
               )}
             </div>
             <div className="mt-4 flex flex-wrap gap-4">
               <button type="button" onClick={() => setStep("testimonial")} className="text-sm font-medium text-teal-700 underline">Edit testimonial / picture consent</button>
-              {hasUsableProof && <button type="button" onClick={continueToApplication} className="text-sm font-medium text-teal-700 underline">Skip to application</button>}
             </div>
           </section>
         )}
@@ -256,7 +259,7 @@ export default function MembershipOnboarding({
             <p className="mt-2 text-sm leading-6 text-slate-600">Proof of payment is already uploaded. Complete and edit your membership application below, then submit it for admin review.</p>
             {latestStatus === "pending" && <p className="mt-3 rounded-xl bg-amber-50 p-3 text-xs leading-5 text-amber-800">Your proof is waiting for admin review. You can still finish your application now.</p>}
             <div className="mt-5">
-              <ApplyForm application={draft} initialEmail={passer.email} program={program} surveyUrl={surveyUrl} editing finalizeDraft requireOnboardingConsent />
+              <ApplyForm application={draft} initialEmail={passer.email} program={program} surveyUrl={surveyUrl} editing finalizeDraft requireOnboardingConsent pdfLike />
             </div>
             <div className="mt-4 flex flex-wrap gap-4">
               <button type="button" onClick={() => setStep("proof")} className="text-sm font-medium text-teal-700 underline">Back to proof of payment</button>
@@ -265,7 +268,7 @@ export default function MembershipOnboarding({
           </section>
         )}
 
-        {draft && ownPayments.length > 0 && (
+        {draft && ownPayments.length > 0 && (visibleStep === "proof" || visibleStep === "application") && (
           <section className="mt-5 rounded-2xl border bg-white p-5 shadow-sm" aria-labelledby="onboarding-documents-heading">
             <h2 id="onboarding-documents-heading" className="text-sm font-bold text-slate-800">Proof document history</h2>
             <div className="mt-3 space-y-2">
