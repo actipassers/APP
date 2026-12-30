@@ -3,226 +3,240 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>ACTI Student Profile Maker → Blogger</title>
-<meta name="description" content="Gumawa ng student profile nang walang coding, tapos i-post sa Blogger sa isang pindot." />
+<title>ACTI Control Center — Student Profiles</title>
+<meta name="description" content="Control Center ng ACTI: exam list, student profiles, QR, pictures at passwords — walang Blogger, sariling system natin." />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-<header class="topbar">
-  <div class="brand">
-    <div class="brand-mark">A</div>
-    <div>
-      <h1>Student Profile Maker</h1>
-      <p>Form lang ang sagot — ang system na ang bahala sa Blogger HTML ✅</p>
+
+<!-- ============================================================
+     PUBLIC PROFILE VIEW (ito ang bubukas pag nag-scan ng QR)
+     Kamukha ng dating Blogger page, pero sa system na natin.
+     ============================================================ -->
+<div id="publicView" hidden>
+  <div class="public-top">
+    <span class="verified-badge" id="publicVerifiedBadge" hidden>✔ Na-verify via QR</span>
+    <a href="#" id="publicBack" class="public-back">← Bumalik sa Control Center</a>
+  </div>
+  <main id="publicProfile" class="sp-page-public"></main>
+  <p class="public-foot">ACTI Student Profile · <span id="publicFootName"></span></p>
+</div>
+
+<!-- ============================================================
+     CONTROL CENTER (admin/staff lang)
+     ============================================================ -->
+<div id="adminView">
+  <aside class="sidebar">
+    <div class="side-brand">
+      <div class="side-logo">A</div>
+      <div><strong>ACTI</strong><span>Control Center</span></div>
     </div>
-  </div>
-  <div class="topbar-actions">
-    <button id="btnHelp" class="btn btn-ghost" type="button">❓ Paano gamitin</button>
-    <label class="btn btn-ghost file-btn">
-      📥 Import CSV (Sheets)
-      <input id="csvInput" type="file" accept=".csv,text/csv" hidden />
-    </label>
-    <button id="btnBackup" class="btn btn-ghost" type="button">💾 Backup (JSON)</button>
-    <label class="btn btn-ghost file-btn">
-      ♻️ Restore backup
-      <input id="restoreInput" type="file" accept=".json,application/json" hidden />
-    </label>
-  </div>
-</header>
+    <nav class="side-nav" aria-label="Control Center menu">
+      <a href="#dashboard">▦ &nbsp;Dashboard</a>
+      <a href="#students">🎓 &nbsp;Students / Passers</a>
+      <a href="#addStudent">➕ &nbsp;Add Student</a>
+      <a href="#examUpload">📥 &nbsp;Upload Exam List</a>
+      <a href="#trashSection">🗑️ &nbsp;Basura (deleted / bumagsak)</a>
+    </nav>
+    <div class="side-foot">
+      <p>Walang Blogger dito —<br/>sariling system na natin ito.</p>
+      <button id="btnHelp" class="btn btn-side" type="button">❓ Paano gamitin</button>
+    </div>
+  </aside>
 
-<section class="stats" id="stats" aria-label="Buod ng profiles"></section>
+  <div class="main">
+    <header class="topbar">
+      <div>
+        <h1>Student Profiles</h1>
+        <p>Exam list → QR para sa lahat → markahan ang pumasa/bumagsak → burahin ang bumagsak.</p>
+      </div>
+      <div class="topbar-actions">
+        <label class="btn btn-primary file-btn">📥 Upload Exam List (CSV/Excel)
+          <input id="csvInput" type="file" accept=".csv,text/csv" hidden />
+        </label>
+        <button id="btnBackup" class="btn" type="button">💾 Backup</button>
+        <label class="btn file-btn">♻️ Restore
+          <input id="restoreInput" type="file" accept=".json,application/json" hidden />
+        </label>
+        <button id="btnExportCsv" class="btn" type="button">⬇️ Export List</button>
+      </div>
+    </header>
 
-<main class="layout">
-  <!-- ============ FORM ============ -->
-  <section class="panel" aria-labelledby="formTitle">
-    <h2 id="formTitle">📝 Gumawa / Mag-edit ng Profile</h2>
-    <p class="hint">Mag-type lang sa mga kahon. Hindi mo kailangang mag-code.</p>
+    <section id="dashboard" class="stats" aria-label="Buod"></section>
 
-    <form id="profileForm">
-      <input type="hidden" id="f_id" />
+    <section class="panel actions-panel" id="examUpload">
+      <h2>⚡ Mabilis na Actions (Control Center)</h2>
+      <div class="quick-actions">
+        <button id="btnDeleteFailed" class="btn btn-danger" type="button">🗑️ Burahin ang mga Bumagsak</button>
+        <button id="btnGenPasswords" class="btn btn-accent" type="button">🔑 Generate Passwords (mga Pumasa)</button>
+        <button id="btnPrintQrList" class="btn" type="button">🖨️ Print QR Cards (lahat)</button>
+      </div>
+      <p class="hint small">Ang “Delete” dito ay lipat muna sa <b>Basura</b> — puwede pang i-restore kung nagkamali.
+      Ang password ay auto-base sa dating formula niyo: <b>unang 3 letters ng apelyido + huling 3 digits ng Cert. No.</b>
+      Hal. <i>Cruz</i> + <i>…123</i> → <code>Cru123</code>.</p>
+      <p class="hint small" id="actionMsg" role="status"></p>
+    </section>
 
-      <label>Buong Pangalan ng Student *<span class="required">*</span>
-        <input id="f_fullName" required placeholder="Hal. Maria Clara Dela Cruz" autocomplete="name" />
-      </label>
-
-      <div class="row2">
-        <label>Program *
-          <select id="f_programCode">
-            <option value="NCB">NCB — National Certified Bookkeepers</option>
-            <option value="CJB">CJB — Certified Junior Bookkeepers</option>
-            <option value="CFRS">CFRS — Certified Financial Reporting Specialist</option>
-            <option value="CPS">CPS — Certified Payroll Specialist</option>
-            <option value="OTHER">Iba pa…</option>
+    <section class="panel" id="students">
+      <div class="list-head">
+        <h2>🎓 Students / Passers</h2>
+        <div class="list-tools">
+          <input id="search" type="search" placeholder="🔎 Pangalan…" />
+          <select id="filterProgram" aria-label="Filter by program"><option value="">Lahat ng Program</option></select>
+          <select id="filterResult" aria-label="Filter by result">
+            <option value="">Lahat ng Result</option>
+            <option value="passed">✅ Pumasa</option>
+            <option value="failed">❌ Bumagsak</option>
+            <option value="pending">⏳ Wala pang Result</option>
           </select>
-        </label>
-        <label>Iba pang Program (kung "Iba pa")
-          <input id="f_programOther" placeholder="Isulat ang pangalan ng program" />
-        </label>
-      </div>
-
-      <div class="row2">
-        <label>Batch
-          <input id="f_batch" placeholder="Hal. Batch 154" />
-        </label>
-        <label>Status ng Profile
-          <select id="f_status">
-            <option value="draft">✏️ Draft (hindi pa ready)</option>
-            <option value="ready">👍 Ready to Post</option>
-            <option value="posted">🌐 Posted na sa Blogger</option>
+          <select id="filterView" aria-label="Filter view">
+            <option value="active">Aktibo lang</option>
+            <option value="trash">🗑️ Nasa Basura</option>
+            <option value="all">Lahat (kasama Basura)</option>
           </select>
-        </label>
+        </div>
       </div>
-
-      <label>Headline / Title (optional — awtomatikong gagawin kung blanko)
-        <input id="f_headline" placeholder="Hal. Batch 154 Passer — NCB" />
-      </label>
-
-      <label>Photo Link (public URL)
-        <input id="f_photoUrl" placeholder="https://… (Drive/Blogger photo link)" inputmode="url" />
-        <span class="hint small">💡 Para makita ng lahat sa Blogger, kailangang public ang photo link.
-        Sa Google Drive: right-click photo → Share → "Anyone with the link".</span>
-      </label>
-
-      <label class="upload-box">
-        📷 O mag-upload ng photo mula sa computer mo (pang-preview lang)
-        <input id="f_photoFile" type="file" accept="image/*" />
-        <span class="hint small">⚠️ Ang in-upload dito ay sa browser mo lang muna. Bago mag-post sa Blogger,
-        i-upload din ang photo sa Blogger/Drive at i-paste ang link sa itaas.</span>
-      </label>
-
-      <label>About / Bio ng Student
-        <textarea id="f_bio" rows="4" placeholder="2–3 sentences lang. Hal. Siya ay…"></textarea>
-      </label>
-
-      <div class="row2">
-        <label>Skills / Achievements (isa bawat linya)
-          <textarea id="f_skills" rows="4" placeholder="Bookkeeping&#10;Payroll processing&#10;Excel reporting"></textarea>
-        </label>
-        <label>Testimonial (sabi ng student, optional)
-          <textarea id="f_testimonial" rows="4" placeholder="“Nakatulong sa akin ang…”"></textarea>
-        </label>
+      <div class="table-wrap">
+        <table class="cc-table">
+          <thead><tr>
+            <th>Student</th><th>Program</th><th>Address (para sa QR)</th><th>Result</th>
+            <th>Cert. / Membership No.</th><th>Grade</th><th>Picture</th><th>Password</th><th>QR</th><th>Actions</th>
+          </tr></thead>
+          <tbody id="studentRows"></tbody>
+        </table>
       </div>
+      <p class="hint" id="emptyMsg" hidden>Walang student na nakita. Mag-upload ng Exam List o mag-add sa baba.</p>
+    </section>
 
-      <div class="row2">
-        <label>Email (pang-internal lang — HINDI ipino-post sa Blogger)
-          <input id="f_email" type="email" placeholder="student@email.com" autocomplete="email" />
+    <section class="panel" id="addStudent">
+      <h2 id="formTitle">➕ Add / Edit Student</h2>
+      <p class="hint">Ito ang inilalagay pag pumasa na ang student: picture, Cert. No., grade, password, at address para sa QR.</p>
+      <form id="studentForm">
+        <input type="hidden" id="f_id" />
+        <div class="row2">
+          <label>Buong Pangalan *
+            <input id="f_fullName" required placeholder="Hal. Juan Dela Cruz" />
+          </label>
+          <label>Program *
+            <select id="f_programCode"></select>
+          </label>
+        </div>
+        <label>Custom Program (kung wala sa listahan)
+          <input id="f_programOther" placeholder="Isulat dito kung “Iba pa”" />
         </label>
-        <label>Link sa LMS / ibang profile (optional)
-          <input id="f_lmsUrl" placeholder="https://…" inputmode="url" />
+        <div class="row3">
+          <label>Batch <input id="f_batch" placeholder="Hal. Batch 154" /></label>
+          <label>Exam Result
+            <select id="f_examResult">
+              <option value="pending">⏳ Wala pang result</option>
+              <option value="passed">✅ Pumasa</option>
+              <option value="failed">❌ Bumagsak</option>
+            </select>
+          </label>
+          <label>Email (internal lang)
+            <input id="f_email" type="email" placeholder="student@email.com" />
+          </label>
+        </div>
+        <label>🏠 Address ng Student (para sa QR verification) *
+          <textarea id="f_address" rows="2" placeholder="Hal. 123 Rizal St., Brgy. Poblacion, Laya, Cordillera"></textarea>
         </label>
+        <div class="row3">
+          <label>Cert. / Membership Number
+            <input id="f_membershipNumber" placeholder="Hal. NCB-2026-00123" />
+          </label>
+          <label>Final Grade
+            <input id="f_finalGrade" placeholder="Hal. 92%" />
+          </label>
+          <label>Date of Membership (SINCE)
+            <input id="f_dateOfMembership" type="date" />
+          </label>
+        </div>
+        <div class="row2">
+          <label>Membership Status
+            <select id="f_membershipStatus">
+              <option>In Good Standing</option><option>Pending</option><option>Inactive</option><option>Suspended</option>
+            </select>
+          </label>
+          <label>Password (para sa Membership tab)
+            <span class="inline-field">
+              <input id="f_password" placeholder="Hal. Cru123" autocomplete="off" />
+              <button class="btn btn-accent" type="button" id="btnGenOnePassword">🔑 Auto-generate</button>
+            </span>
+            <span class="hint small">Auto formula: apelyido (3 letters) + huling 3 ng Cert. No.</span>
+          </label>
+        </div>
+        <label>📷 Picture Link (Google Drive — awtomatikong aayusin ang link dito)
+          <input id="f_photoUrl" placeholder="I-paste ang Drive photo link dito…" inputmode="url" />
+          <span class="hint small" id="driveHint">Sa Drive: right-click photo → Share → “Anyone with the link can view”, tapos copy link.</span>
+        </label>
+        <label class="upload-box">📷 O mag-upload ng picture mula sa computer (pang-preview muna)
+          <input id="f_photoFile" type="file" accept="image/*" />
+        </label>
+        <div class="form-actions">
+          <button class="btn btn-primary" type="submit">💾 I-save ang Student</button>
+          <button class="btn" type="button" id="btnNew">➕ Bagong Student</button>
+          <span class="hint small" id="saveMsg" role="status"></span>
+        </div>
+      </form>
+
+      <div class="preview-block">
+        <h3>👀 Profile Preview (kamukha ng dating Blogger page)</h3>
+        <p class="hint small">Ito ang makikita pag nag-scan ng QR. Pindutin ang “Membership Information” para subukan ang password modal.</p>
+        <div id="adminPreview" class="sp-page-wrap"></div>
       </div>
+    </section>
 
-      <div class="row2">
-        <label>Labels / Tags sa Blogger (hiwalay ng comma)
-          <input id="f_labels" placeholder="NCB, Batch 154, Passers" />
-        </label>
-        <label>Blogger Link (ilagay pagkatapos ma-post)
-          <input id="f_bloggerUrl" placeholder="https://…blogspot.com/…" inputmode="url" />
-        </label>
-      </div>
+    <section class="panel" id="trashSection">
+      <h2>🗑️ Basura — mga naburang student (kasama ang mga bumagsak)</h2>
+      <p class="hint">Puwede pang i-restore dito. Para permanenteng burahin, nasa bawat row ang “Permanenteng Burahin”.</p>
+      <div id="trashList" class="trash-list"></div>
+    </section>
 
-      <div class="form-actions">
-        <button class="btn btn-primary" type="submit" id="btnSave">💾 I-save ang Profile</button>
-        <button class="btn btn-ghost" type="button" id="btnNew">➕ Bagong Profile</button>
-      </div>
-      <p class="hint small" id="saveMsg" role="status"></p>
-    </form>
-  </section>
-
-  <!-- ============ PREVIEW ============ -->
-  <section class="panel preview-panel" aria-labelledby="previewTitle">
-    <h2 id="previewTitle">👀 Live Preview (ganito sa Blogger)</h2>
-    <p class="hint">Habang nagta-type ka, nag-a-update ito agad.</p>
-    <div id="preview" class="preview-wrap"></div>
-
-    <div class="blogger-panel">
-      <h3>🌐 I-post sa Blogger</h3>
-
-      <div class="steps">
-        <h4>Ganito lang (copy-paste mode — puwede agad gamitin):</h4>
-        <ol>
-          <li>Pindutin ang <b>“Copy Blogger HTML”</b> sa baba.</li>
-          <li>Pindutin ang <b>“Buksan ang Blogger”</b> → <b>New Post</b>.</li>
-          <li>Sa Blogger editor, pindutin ang <b>✏️ pencil icon</b> (kaliwang itaas) → piliin ang <b>HTML view</b>.</li>
-          <li><b>Ctrl+V</b> (paste) sa editor, lagyan ng Title ang post.</li>
-          <li>Pindutin ang <b>Publish</b>. Tapos ibalik dito at i-mark as <i>Posted</i> + i-paste ang link.</li>
-        </ol>
-      </div>
-
-      <details class="settings">
-        <summary>⚙️ Blogger Settings (one-time setup ng IT — optional muna)</summary>
-        <p class="hint small">I-save lang ito sa browser na ito. Hindi ito ipinapadala kahit saan maliban sa Blogger mismo.
-        Gabay: <code>docs/BLOGGER-SETUP.md</code></p>
-        <label>Blog ID (mula sa Blogger — tingnan ang gabay)
-          <input id="s_blogId" placeholder="Hal. 1234567890123456789" />
-        </label>
-        <label>Access Token (mula sa Google OAuth — pang-1 oras lang per generate)
-          <input id="s_accessToken" placeholder="Isang mahabang token…" autocomplete="off" />
-        </label>
-        <label class="check"><input type="checkbox" id="s_isDraft" /> I-save muna bilang Draft sa Blogger (hindi agad public)</label>
-        <button class="btn btn-ghost" type="button" id="btnSaveSettings">💾 I-save ang Settings sa Browser</button>
-        <p class="hint small" id="settingsMsg" role="status"></p>
-      </details>
-
-      <div class="publish-actions">
-        <button class="btn btn-primary" type="button" id="btnCopyHtml">📋 Copy Blogger HTML</button>
-        <button class="btn btn-dark" type="button" id="btnDownloadHtml">⬇️ Download HTML File</button>
-        <a class="btn btn-ghost" href="https://www.blogger.com" target="_blank" rel="noopener">🌐 Buksan ang Blogger ↗</a>
-        <button class="btn btn-accent" type="button" id="btnPublishApi">🚀 Publish via Blogger API</button>
-      </div>
-      <p class="hint small" id="publishMsg" role="status"></p>
-      <p class="hint small">Walang Blog ID/Token? Walang problema — ang Copy/Download ay sapat na para makapag-post ngayon.</p>
-    </div>
-  </section>
-</main>
-
-<!-- ============ LIST ============ -->
-<section class="panel list-panel" aria-labelledby="listTitle">
-  <div class="list-head">
-    <h2 id="listTitle">📚 Mga Profile ng Students</h2>
-    <div class="list-tools">
-      <input id="search" type="search" placeholder="🔎 Mag-search ng pangalan…" />
-      <select id="filterProgram" aria-label="Filter by program">
-        <option value="">Lahat ng Program</option>
-        <option value="NCB">NCB</option><option value="CJB">CJB</option>
-        <option value="CFRS">CFRS</option><option value="CPS">CPS</option>
-        <option value="OTHER">Iba pa</option>
-      </select>
-      <select id="filterStatus" aria-label="Filter by status">
-        <option value="">Lahat ng Status</option>
-        <option value="draft">✏️ Draft</option>
-        <option value="ready">👍 Ready</option>
-        <option value="posted">🌐 Posted</option>
-      </select>
-    </div>
-  </div>
-  <div id="profileList" class="cards"></div>
-  <p class="hint" id="emptyMsg" hidden>Walang profile na nakita. Pindutin ang “Bagong Profile” o mag-Import ng CSV mula sa Google Sheets.</p>
-</section>
-
-<footer class="footer">
-  <p>ACTI Student Profile Maker · Data ay naka-save sa browser na ito (localStorage) · Gabay sa <code>PLAN.md</code> at <code>README.md</code></p>
-</footer>
-
-<!-- Help modal (simple, walang library) -->
-<div id="helpModal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="helpTitle">
-  <div class="modal-card">
-    <button class="modal-x" id="btnCloseHelp" type="button" aria-label="Isara">✕</button>
-    <h2 id="helpTitle">❓ Paano gamitin (3 steps lang)</h2>
-    <ol class="help-steps">
-      <li><b>Mag-fill ng form.</b> Pangalan, program, batch, bio, at photo link. Sa kanan, makikita mo agad ang live preview.</li>
-      <li><b>Kopyahin ang Blogger HTML.</b> Pindutin ang “Copy Blogger HTML”.</li>
-      <li><b>I-paste sa Blogger.</b> Buksan ang Blogger → New Post → pencil icon → HTML view → Paste → Publish.</li>
-    </ol>
-    <p><b>Maraming student?</b> Sa Google Sheets (<i>ACTI Control Center → passers</i>), i-download bilang CSV
-    (File → Download → CSV), tapos pindutin ang “Import CSV” dito. Awtomatikong gagawa ito ng draft profiles.</p>
-    <p><b>Na-save ba ang ginawa ko?</b> Oo — awtomatiko sa browser na ito. Gumamit ng <b>Backup (JSON)</b>
-    para may kopya ka sa computer. Huwag mag-clear ng browser data kung ayaw mawala ang hindi pa naka-backup.</p>
-    <p><b>Photo?</b> Ang photo-link ang ipo-post sa Blogger kaya dapat public ito (Drive “Anyone with the link”).
-    Ang direct upload dito ay pang-preview lang.</p>
+    <footer class="footer">ACTI Control Center · Student Profiles · QR → sariling profile page natin (hindi Blogger)</footer>
   </div>
 </div>
 
+<!-- QR Modal -->
+<div id="qrModal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="qrTitle">
+  <div class="modal-card qr-card-modal">
+    <button class="modal-x" data-close="qrModal" type="button" aria-label="Isara">✕</button>
+    <div id="printArea">
+      <h2 id="qrTitle">QR ng Student</h2>
+      <div id="qrBox" class="qr-box"></div>
+      <p id="qrName" class="qr-name"></p>
+      <p id="qrMeta" class="hint"></p>
+      <p id="qrAddress" class="hint small"></p>
+    </div>
+    <p class="hint small" id="qrLinkText" style="word-break:break-all"></p>
+    <div class="modal-actions">
+      <button class="btn btn-primary" id="btnCopyQrLink" type="button">📋 Copy Profile Link</button>
+      <button class="btn" id="btnOpenProfile" type="button">👀 Buksan ang Profile</button>
+      <button class="btn btn-accent" id="btnPrintQr" type="button">🖨️ Print QR Card</button>
+    </div>
+  </div>
+</div>
+
+<!-- Help Modal -->
+<div id="helpModal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+  <div class="modal-card">
+    <button class="modal-x" data-close="helpModal" type="button" aria-label="Isara">✕</button>
+    <h2 id="helpTitle">❓ Paano gamitin ang Control Center</h2>
+    <ol class="help-steps">
+      <li><b>Mag-upload ng Exam List</b> (CSV mula sa Excel/Sheets): pangalan, program, result, address, Cert. No., grade. Lahat ay gagawan ng QR agad.</li>
+      <li><b>Markahan ang result:</b> Pumasa / Bumagsak / Wala pa. Pindutin ang <b>“Burahin ang mga Bumagsak”</b> para matanggal sila sa aktibong listahan (mapupunta sa Basura, puwede pang i-restore).</li>
+      <li><b>Para sa mga pumasa:</b> maglagay ng <b>picture</b> (Drive link), <b>Cert. No.</b> at <b>grade</b>, tapos <b>Auto-generate password</b>.</li>
+      <li><b>I-scan ang QR:</b> bubukas ang profile page na kamukha ng dating Blogger page — may Member Profile tab at naka-lock na Membership Information tab (password modal).</li>
+    </ol>
+    <p><b>Mahalagang paalala:</b> sa ngayon ay nasa browser lang ang data at ang password ay pang-screen ng profile.
+    Sa susunod na phase (Supabase login ng staff) ay doon na ito ise-save nang totoo at secured.</p>
+  </div>
+</div>
+
+<div id="printQrCards" class="print-only"></div>
+
+<script src="assets/qrcode.min.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

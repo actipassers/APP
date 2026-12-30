@@ -1,77 +1,68 @@
-# APP — ACTI Student Profile Maker → Blogger
+# APP — ACTI Control Center: Student Profiles
 
-Isang simpleng system para makagawa ng **profile ng bawat student/passer** nang
-**walang coding**, tapos i-post sa **Blogger**. Mag-fill lang ng form ang staff,
-makikita ang live preview, tapos isang pindot para ma-copy ang Blogger HTML.
+Sariling system na natin ito (**hindi na Blogger**). Ang design ng dating Blogger
+student page — mula sa PDF/code na ipinadala — ay dinala sa Control Center.
 
-> 📋 Buong plano (bakit, ano ang phases, sino ang gagawa): basahin ang [`PLAN.md`](PLAN.md)
-> ⚙️ One-time auto-post setup ng IT: [`docs/BLOGGER-SETUP.md`](docs/BLOGGER-SETUP.md)
+📋 Buong plano: [`PLAN.md`](PLAN.md)
 
-## Mabilis na start (para sa staff — walang coding)
+## Daloy ng paggamit (para sa staff — walang coding)
 
-1. Buksan ang system (ang `index.html` — sa Vercel/live preview, o lokal).
-2. Sa form: ilagay ang **pangalan, program, batch, bio**, at **public photo link**.
-3. Tingnan ang **live preview** sa kanan — ayusin kung may mali.
-4. Pindutin ang **💾 I-save ang Profile**.
-5. Pindutin ang **📋 Copy Blogger HTML**.
-6. Buksan ang **Blogger** → New Post → ✏️ pencil icon → **HTML view** → Paste (`Ctrl+V`) → **Publish**.
-7. Bumalik sa system, i-mark ang profile bilang **Posted**, at i-paste ang Blogger link nito.
-
-Maraming student na? Sa Google Sheets (*ACTI Control Center → passers*),
-i-download bilang CSV (File → Download → CSV), tapos pindutin ang **📥 Import CSV**
-sa taas ng system. Sample ng format: [`data/sample-passers.csv`](data/sample-passers.csv).
-
-## Auto-post sa Blogger (Phase 2 — one-time setup ni IT)
-
-Kung may Blog ID + access token, puwedeng direktang mag-post mula sa system
-(**🚀 Publish via Blogger API**). Sundin ang [`docs/BLOGGER-SETUP.md`](docs/BLOGGER-SETUP.md).
-Ang token ay naka-save lang sa browser na pinag-setup — hindi ito ipinapadala kahit saan
-maliban sa mismong Blogger API ng Google.
+1. **Upload Exam List** — sa Excel/Sheets, i-save/i-download bilang **CSV**, tapos
+   i-upload dito. Kailangang may columns na kahit: `name, program, result, address`
+   (dagdag: batch, email, membership_number, final_grade, date_of_membership, photo_url).
+   Sample format: [`data/sample-exam-list.csv`](data/sample-exam-list.csv).
+   **Lahat ay gagawan ng QR agad pagka-upload.**
+2. **Markahan ang result** ng bawat student: ✅ Pumasa / ❌ Bumagsak / ⏳ Wala pa.
+3. Pindutin ang **🗑️ Burahin ang mga Bumagsak** — mapupunta sila sa Basura
+   (puwede pang i-restore doon kung nagkamali).
+4. **Para sa mga pumasa:** i-Edit at lagyan ng **picture** (Google Drive link —
+   awtomatikong aayusin dito), **Cert./Membership No.**, at **Final Grade**.
+   Pindutin ang **🔑 Auto-generate** para sa password
+   (formula niyo mismo: apelyido 3 letters + huling 3 ng Cert. No., hal. `Cru123`).
+5. Pindutin ang **▦ QR** sa tabi ng student → **Print QR Card** o **Copy Profile Link**.
+   Pag na-scan ang QR, bubukas ang profile page natin:
+   **Member Profile** tab (picture, status, since, valid until) at
+   **Membership Information** tab (cert logo, membership no., grade, address —
+   naka-lock ng password modal).
 
 ## Saan naka-save ang data?
 
-- **Phase 1 (ngayon):** sa browser ng gumagamit (`localStorage`). Gumamit ng
-  **💾 Backup (JSON)** para may kopya sa computer. Huwag mag-clear ng browser data
-  kung ayaw mawala ang hindi pa naka-backup.
-- **Phase 3 (plano):** sa Supabase table na `student_profiles` na may staff login.
-  Ready na ang SQL sa [`supabase/student_profiles.sql`](supabase/student_profiles.sql) —
-  hindi pa ito tumatakbo sa inyong ACTIAPP project.
+- **Phase 1 (ngayon):** sa browser (`localStorage`). Gumamit ng **💾 Backup** bago mag-clear ng browser.
+  Ang QR/profile link ay ngayon ay gagana sa parehong browser/device.
+- **Phase 2/3 (plano):** Supabase `student_profiles` + staff login, para gumana ang QR
+  sa cellphone ng kahit sino. SQL ay ready sa [`supabase/student_profiles.sql`](supabase/student_profiles.sql).
 
-## Privacy
+## Privacy / paalala
 
-- Ang **email ay hindi ipino-post** sa Blogger (pang-internal lang ang field na ito).
-- Kumuha ng **pahintulot ng student** bago i-post ang profile/photo niya.
-- Ang photo link ay dapat **public** para makita ito ng iba (hal. Google Drive:
-  *Share → Anyone with the link*). Ang direktang upload sa system ay pang-preview lang.
+- Ang password sa profile page ay **pang-screen lang sa browser** ngayon (hindi totoong security).
+  Sa server phase ay iha-hash ito.
+- Kumuha ng **pahintulot ng student** bago i-post/i-print ang profile at address niya.
+- Ang picture link ay dapat public sa Drive (**Anyone with the link can view**).
+  Ang direktang upload mula sa computer ay pang-preview lang.
 
-## Para kay IT — patakbuhin ito nang lokal
+## Patakbuhin nang lokal (para kay IT)
 
-Walang kailangang i-install na framework. Pumili ng isa:
+Walang framework o build. Pumili ng isa:
 
 ```bash
-# Python (karaniwang available)
 python3 -m http.server 8080
-# tapos buksan ang http://localhost:8080
-
-# o Node.js
+# o
 npx serve .
 ```
 
-Tapos buksan ang link sa browser. Ang mga file ay static lang:
-`index.html`, `styles.css`, `app.js`.
+Tapos buksan ang `http://localhost:8080`.
 
 ## I-deploy sa Vercel (suggested)
 
-Ang project na ito ay static — puwede itong i-deploy sa Vercel nang walang build settings:
-import ang GitHub repo na ito bilang bagong Vercel project (framework: *Other*, build: wala,
-output: project root). Ang live preview sa session na ito ay tumatakbo rin bilang static site.
+Static site lang ito — i-import ang repo sa Vercel bilang *Other* framework,
+walang build command, output = project root.
 
 ## Files
 
 | File | Para saan |
 |---|---|
-| `index.html` / `styles.css` / `app.js` | Ang system mismo (form + preview + Blogger publish) |
-| `PLAN.md` | Plano ng buong project (Phase 1–4) sa Taglish |
-| `docs/BLOGGER-SETUP.md` | One-time setup ng auto-post sa Blogger |
-| `supabase/student_profiles.sql` | SQL para sa Phase 3 (Supabase `student_profiles`) |
-| `data/sample-passers.csv` | Halimbawa ng CSV format para sa import |
+| `index.html` / `styles.css` / `app.js` | Control Center + profile page (QR route `#/p/<token>`) |
+| `assets/qrcode.min.js` | QR generator (MIT, davidshimjs — tingnan ang `assets/QRCODE-LICENSE.txt`) |
+| `PLAN.md` | Plano ng buong project (Phase 1–4) |
+| `data/sample-exam-list.csv` | Halimbawang exam list para sa upload |
+| `supabase/student_profiles.sql` | SQL para sa Phase 2 (Supabase) |

@@ -1,3 +1,0 @@
-passer_id,program_code,full_name,email,status,qr_token,imported_at,batch
-P_sample001,NCB,Juan Dela Cruz,juan@example.com,imported,sample-token-001,2026-12-27T04:43:48.976Z,Batch 154
-P_sample002,CJB,Maria Santos,maria@example.com,imported,sample-token-002,2026-12-27T04:43:48.976Z,Batch 154
