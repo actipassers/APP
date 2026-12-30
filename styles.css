@@ -147,6 +147,23 @@ label{display:block;font-weight:600;font-size:14px;margin:12px 0}
 #passwordInput:focus{outline:none;border-color:var(--teal)}
 .sp-modal-btn{background:var(--teal);color:#fff;border:none;padding:10px 26px;font:inherit;font-weight:600;font-size:14px;border-radius:8px;cursor:pointer}
 .sp-modal-btn:hover{background:var(--teal-hover)}
+.drive-link-box{border:2px dashed var(--teal);background:#f0fdfa;border-radius:14px;padding:16px 18px;margin-top:16px}
+.drive-link-box h3{margin:0 0 6px;color:var(--teal-dark)}
+.drive-link-row{display:flex;gap:8px;flex-wrap:wrap}
+.drive-link-row input{flex:1;min-width:260px;margin-top:0}
+.check{display:flex;gap:8px;align-items:flex-start;font-weight:400}
+.check input{width:auto;margin-top:3px;flex:none}
+.qr-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}
+.qr-card-x{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px;text-align:center;position:relative}
+.qr-card-x:hover{border-color:var(--teal);box-shadow:0 8px 24px rgba(13,148,136,.18)}
+.qr-card-x img{width:100%;border-radius:8px;display:block}
+.qr-card-x .chk{position:absolute;top:8px;left:8px;margin:0;background:rgba(255,255,255,.9);border-radius:8px;padding:3px}
+.qr-card-x .chk input{width:17px;height:17px;accent-color:var(--teal);cursor:pointer}
+.qr-card-x .cname{font-size:12.5px;font-weight:600;margin-top:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.qr-card-x .csave{font-size:10.5px;color:var(--teal-dark);font-family:ui-monospace,Consolas,monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.qr-card-x .cact{margin-top:8px;display:flex;justify-content:center;gap:5px}
+.qr-card-x .cact .btn{padding:5px 10px;font-size:12px}
+.qr-badge-img{max-width:280px;width:100%;border:1px solid var(--line);border-radius:12px}
 .qr-card-modal{text-align:center}
 .qr-name{font-size:20px;font-weight:700;margin:10px 0 2px}
 .qr-box{display:flex;justify-content:center}
@@ -160,5 +177,5 @@ label{display:block;font-weight:600;font-size:14px;margin:12px 0}
   body>*{display:none!important}
   #printQrCards{display:block!important}
   .print-qr-card{border:2px solid #0e2a3a;border-radius:14px;padding:22px;text-align:center;max-width:340px;margin:0 auto 18px;page-break-inside:avoid;font-family:'Poppins',Arial,sans-serif}
-  .print-qr-card .qr-box img,.print-qr-card .qr-box canvas,.print-qr-card .qr-box svg{width:220px!important;height:220px!important}
+  .print-qr-card img.qr-badge-print{width:2in!important;height:2in!important}
 }

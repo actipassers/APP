@@ -77,6 +77,25 @@
       <p class="hint small">Ang “Delete” dito ay lipat muna sa <b>Basura</b> — puwede pang i-restore kung nagkamali.
       Ang password ay auto-base sa dating formula niyo: <b>unang 3 letters ng apelyido + huling 3 digits ng Cert. No.</b>
       Hal. <i>Cruz</i> + <i>…123</i> → <code>Cru123</code>.</p>
+
+      <div class="drive-link-box">
+        <h3>🌐 I-paste ang Google Drive / Sheets link ng Exam List o Result</h3>
+        <p class="hint small">I-paste lang ang link ng Excel/Google Sheet file ng mga passer: ang system na ang
+        babasa kung anong **program** ang bawat isa at kung **sino ang pumasa at bumagsak**.
+        Bawat student ay gagawan ng **page + QR**; ang **bumagsak ay awtomatikong buburahin** (sa Basura).
+        <br/>Paano kumuha ng link: sa Google Sheets → <b>Share → “Anyone with the link → Viewer”</b> → copy link.
+        Kung ang ipapaste ay `.xlsx` file sa Drive, buksan muna ito bilang Google Sheet (double-click sa Drive) para mabasa ng system.</p>
+        <div class="drive-link-row">
+          <input id="sheetLinkInput" type="url" placeholder="I-paste dito ang Google Sheets/Drive link… (https://docs.google.com/spreadsheets/d/…)" />
+          <button id="btnFetchSheet" class="btn btn-primary" type="button">🌐 Basahin ang Link</button>
+        </div>
+        <label class="check">
+          <input type="checkbox" id="autoDeleteFailed" checked />
+          <span><b>Awtomatikong burahin ang mga Bumagsak pagka-upload</b> ng Exam List/Result
+          (mapupunta sa Basura — puwede pang i-restore). Gumagana ito sa link-paste at sa CSV upload.</span>
+        </label>
+        <p class="hint small" id="fetchMsg" role="status"></p>
+      </div>
       <p class="hint small" id="actionMsg" role="status"></p>
     </section>
 
@@ -109,6 +128,25 @@
         </table>
       </div>
       <p class="hint" id="emptyMsg" hidden>Walang student na nakita. Mag-upload ng Exam List o mag-add sa baba.</p>
+    </section>
+
+    <section class="panel" id="qrBadgesPanel">
+      <div class="list-head">
+        <h2>▦ QR Badges <span class="hint" id="badgeCnt">(2×2 inch design, gaya ng code niyo)</span></h2>
+        <div class="list-tools">
+          <button id="btnGenBadges" class="btn btn-primary" type="button">🎨 Generate QR Badges (aktibo)</button>
+          <button id="btnSelAllBadges" class="btn" type="button" disabled>✔ All</button>
+          <button id="btnDeselBadges" class="btn" type="button" disabled>✖ None</button>
+          <button id="btnDlSelBadges" class="btn" type="button" disabled>⬇️ Selected ZIP</button>
+          <button id="btnDlAllBadges" class="btn btn-accent" type="button" disabled>📦 Download All ZIP</button>
+        </div>
+      </div>
+      <p class="hint small">Format: 2×2 inches (600×600px PNG), dotted QR, pangalan + program sa ilalim ng QR.
+      Ang ZIP ay nakaayos per Program → per Batch, at ang filename ay <b>LASTNAME + initials</b> (auto-dedupe, gaya ng code niyo).
+      <span id="badgeMsg" role="status"></span></p>
+      <div id="qrGrid" class="qr-grid">
+        <p class="hint" style="grid-column:1/-1;text-align:center;padding:30px 10px">Pindutin ang “Generate QR Badges” — gagawan ng badge ang bawat aktibong student (may page + QR na).</p>
+      </div>
     </section>
 
     <section class="panel" id="addStudent">
@@ -206,15 +244,17 @@
     <button class="modal-x" data-close="qrModal" type="button" aria-label="Isara">✕</button>
     <div id="printArea">
       <h2 id="qrTitle">QR ng Student</h2>
-      <div id="qrBox" class="qr-box"></div>
+      <img id="qrBadgeImg" class="qr-badge-img" alt="QR Badge" />
       <p id="qrName" class="qr-name"></p>
       <p id="qrMeta" class="hint"></p>
       <p id="qrAddress" class="hint small"></p>
+      <p id="qrSaveName" class="hint small"></p>
     </div>
     <p class="hint small" id="qrLinkText" style="word-break:break-all"></p>
     <div class="modal-actions">
-      <button class="btn btn-primary" id="btnCopyQrLink" type="button">📋 Copy Profile Link</button>
-      <button class="btn" id="btnOpenProfile" type="button">👀 Buksan ang Profile</button>
+      <button class="btn btn-primary" id="btnDlBadgePng" type="button">⬇️ Download PNG (2×2)</button>
+      <button class="btn" id="btnCopyQrLink" type="button">📋 Copy Page Link</button>
+      <button class="btn" id="btnOpenProfile" type="button">👀 Buksan ang Page</button>
       <button class="btn btn-accent" id="btnPrintQr" type="button">🖨️ Print QR Card</button>
     </div>
   </div>
@@ -238,7 +278,7 @@
 
 <div id="printQrCards" class="print-only"></div>
 
-<script src="assets/qrcode.min.js"></script>
+<script src="assets/qrcode-model.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

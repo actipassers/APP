@@ -7,14 +7,24 @@ student page — mula sa PDF/code na ipinadala — ay dinala sa Control Center.
 
 ## Daloy ng paggamit (para sa staff — walang coding)
 
-1. **Upload Exam List** — sa Excel/Sheets, i-save/i-download bilang **CSV**, tapos
-   i-upload dito. Kailangang may columns na kahit: `name, program, result, address`
-   (dagdag: batch, email, membership_number, final_grade, date_of_membership, photo_url).
-   Sample format: [`data/sample-exam-list.csv`](data/sample-exam-list.csv).
-   **Lahat ay gagawan ng QR agad pagka-upload.**
+1. **Maglagay ng Exam List / Result** — dalawang paraan:
+   - **I-paste ang Google Sheets link**: sa Sheets → **Share → “Anyone with the link →
+     Viewer”** → copy link → i-paste sa “🌐 I-paste ang Google Drive / Sheets link” box →
+     **🌐 Basahin ang Link**. Ang system na ang magbabasa ng program at result/status
+     ng bawat student. (Kung `.xlsx` file sa Drive ang link, buksan muna ito bilang
+     Google Sheet sa Drive, tapos yung `docs.google.com/spreadsheets/…` link ang i-paste.)
+   - **Upload CSV file** (mula sa Excel/Sheets, naka-save bilang CSV).
+     Kailangang may columns na kahit: `name, program, result, address`
+     (dagdag: batch, email, membership_number, final_grade, date_of_membership, photo_url).
+     Sample format: [`data/sample-exam-list.csv`](data/sample-exam-list.csv).
+   **Lahat ay gagawan ng Page + QR agad.** Pag ino-upload ulit ang parehong listahan
+   (hal. may result na), **ina-update** ang existing student imbes na mag-duplicate.
 2. **Markahan ang result** ng bawat student: ✅ Pumasa / ❌ Bumagsak / ⏳ Wala pa.
-3. Pindutin ang **🗑️ Burahin ang mga Bumagsak** — mapupunta sila sa Basura
-   (puwede pang i-restore doon kung nagkamali).
+3. **Auto-delete ng bumagsak:** kung naka-check ang “Awtomatikong burahin ang mga
+   Bumagsak pagka-upload” (default), ang bumagsak ay diretso nang mapupunta sa
+   Basura pagka-upload — gagawan sila ng page sandali tapos tatanggalin. Puwede
+   ring pindutin ang **🗑️ Burahin ang mga Bumagsak** (mapupunta sa Basura,
+   puwede pang i-restore doon kung nagkamali).
 4. **Para sa mga pumasa:** i-Edit at lagyan ng **picture** (Google Drive link —
    awtomatikong aayusin dito), **Cert./Membership No.**, at **Final Grade**.
    Pindutin ang **🔑 Auto-generate** para sa password
@@ -26,6 +36,13 @@ student page — mula sa PDF/code na ipinadala — ay dinala sa Control Center.
    **Member Profile** tab (picture, status, since, valid until) at
    **Membership Information** tab (cert logo, membership no., grade, address —
    naka-lock ng password modal). Ang lumang `#/p/<token>` links ay gumagana pa rin.
+6. **QR Badges (2×2 inch)**: sa **▦ QR Badges** section, pindutin ang
+   **🎨 Generate QR Badges** — ipapakita ang dotted-QR badge ng bawat aktibong
+   student (katulad ng design ng dating QR Badge Generator: 600×600px PNG,
+   pangalan + program sa ilalim ng QR). Puwedeng pumili (checkbox), mag-download
+   ng **PNG** bawat isa, o **📦 Download All ZIP** — nakaayos ang ZIP per
+   Program → per Batch, at ang filename ay auto `LASTNAME…​.png` (may dedupe
+   gaya ng dating tool).
 
 ## 📊 Excel Database
 
@@ -87,7 +104,7 @@ walang build command, output = project root.
 | File | Para saan |
 |---|---|
 | `index.html` / `styles.css` / `app.js` | Control Center + profile page (QR route `#/p/<token>`) |
-| `assets/qrcode.min.js` | QR generator (MIT, davidshimjs — tingnan ang `assets/QRCODE-LICENSE.txt`) |
+| `assets/qrcode-model.js` | QR generator (MIT, Kazuhiko Arase — tingnan ang `assets/QRCODE-MODEL-LICENSE.txt`), ginamit para sa dotted 2×2 badges |
 | `PLAN.md` | Plano ng buong project (Phase 1–4) |
 | `data/sample-exam-list.csv` | Halimbawang exam list para sa upload |
 | `data/ACTI-Student-Database-SAMPLE.xlsx` | Halimbawang Excel database (Summary + per-program sheets) |

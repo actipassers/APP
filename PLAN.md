@@ -85,6 +85,15 @@ na puwedeng buksan at i-edit sa Excel/Sheets.
 - [x] **Export CSV + Backup/Restore (JSON)** — puwedeng ibalik ang listahan sa Google Sheets
 - [x] Validasyon: ang bumagsak o naburang profile ay **hindi na mabubuksan via QR**
       (“Profile Not Available” ang lalabas)
+- [x] **Paste Google Sheets/Drive link** — i-paste lang ang link ng Excel/Sheet file ng
+      passer list; ang system ang babasa ng program + result/status ng bawat student
+      (kailangan naka-“Anyone with the link → Viewer” ang Sheet). Ina-update ang existing
+      student pag ino-upload ulit ang listahan (walang duplicate).
+- [x] **Auto-delete ng bumagsak pagka-upload** (checkbox, default naka-on) — ang bumagsak
+      ay diretso sa Basura; puwede pa ring i-restore.
+- [x] **QR Badges 2×2″ (gaya ng dating QR Badge Generator)** — dotted QR 600×600px PNG,
+      pangalan + program sa ilalim; batch gallery na may select, single PNG download,
+      at ZIP per Program → per Batch na may auto `LASTNAME` filenames (dedupe kasama).
 
 ## 4. Totoong limitasyon ng Phase 1 (maging tapat tayo)
 
