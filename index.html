@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="tl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ACTI Student Profile Maker → Blogger</title>
+<meta name="description" content="Gumawa ng student profile nang walang coding, tapos i-post sa Blogger sa isang pindot." />
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-mark">A</div>
+    <div>
+      <h1>Student Profile Maker</h1>
+      <p>Form lang ang sagot — ang system na ang bahala sa Blogger HTML ✅</p>
+    </div>
+  </div>
+  <div class="topbar-actions">
+    <button id="btnHelp" class="btn btn-ghost" type="button">❓ Paano gamitin</button>
+    <label class="btn btn-ghost file-btn">
+      📥 Import CSV (Sheets)
+      <input id="csvInput" type="file" accept=".csv,text/csv" hidden />
+    </label>
+    <button id="btnBackup" class="btn btn-ghost" type="button">💾 Backup (JSON)</button>
+    <label class="btn btn-ghost file-btn">
+      ♻️ Restore backup
+      <input id="restoreInput" type="file" accept=".json,application/json" hidden />
+    </label>
+  </div>
+</header>
+
+<section class="stats" id="stats" aria-label="Buod ng profiles"></section>
+
+<main class="layout">
+  <!-- ============ FORM ============ -->
+  <section class="panel" aria-labelledby="formTitle">
+    <h2 id="formTitle">📝 Gumawa / Mag-edit ng Profile</h2>
+    <p class="hint">Mag-type lang sa mga kahon. Hindi mo kailangang mag-code.</p>
+
+    <form id="profileForm">
+      <input type="hidden" id="f_id" />
+
+      <label>Buong Pangalan ng Student *<span class="required">*</span>
+        <input id="f_fullName" required placeholder="Hal. Maria Clara Dela Cruz" autocomplete="name" />
+      </label>
+
+      <div class="row2">
+        <label>Program *
+          <select id="f_programCode">
+            <option value="NCB">NCB — National Certified Bookkeepers</option>
+            <option value="CJB">CJB — Certified Junior Bookkeepers</option>
+            <option value="CFRS">CFRS — Certified Financial Reporting Specialist</option>
+            <option value="CPS">CPS — Certified Payroll Specialist</option>
+            <option value="OTHER">Iba pa…</option>
+          </select>
+        </label>
+        <label>Iba pang Program (kung "Iba pa")
+          <input id="f_programOther" placeholder="Isulat ang pangalan ng program" />
+        </label>
+      </div>
+
+      <div class="row2">
+        <label>Batch
+          <input id="f_batch" placeholder="Hal. Batch 154" />
+        </label>
+        <label>Status ng Profile
+          <select id="f_status">
+            <option value="draft">✏️ Draft (hindi pa ready)</option>
+            <option value="ready">👍 Ready to Post</option>
+            <option value="posted">🌐 Posted na sa Blogger</option>
+          </select>
+        </label>
+      </div>
+
+      <label>Headline / Title (optional — awtomatikong gagawin kung blanko)
+        <input id="f_headline" placeholder="Hal. Batch 154 Passer — NCB" />
+      </label>
+
+      <label>Photo Link (public URL)
+        <input id="f_photoUrl" placeholder="https://… (Drive/Blogger photo link)" inputmode="url" />
+        <span class="hint small">💡 Para makita ng lahat sa Blogger, kailangang public ang photo link.
+        Sa Google Drive: right-click photo → Share → "Anyone with the link".</span>
+      </label>
+
+      <label class="upload-box">
+        📷 O mag-upload ng photo mula sa computer mo (pang-preview lang)
+        <input id="f_photoFile" type="file" accept="image/*" />
+        <span class="hint small">⚠️ Ang in-upload dito ay sa browser mo lang muna. Bago mag-post sa Blogger,
+        i-upload din ang photo sa Blogger/Drive at i-paste ang link sa itaas.</span>
+      </label>
+
+      <label>About / Bio ng Student
+        <textarea id="f_bio" rows="4" placeholder="2–3 sentences lang. Hal. Siya ay…"></textarea>
+      </label>
+
+      <div class="row2">
+        <label>Skills / Achievements (isa bawat linya)
+          <textarea id="f_skills" rows="4" placeholder="Bookkeeping&#10;Payroll processing&#10;Excel reporting"></textarea>
+        </label>
+        <label>Testimonial (sabi ng student, optional)
+          <textarea id="f_testimonial" rows="4" placeholder="“Nakatulong sa akin ang…”"></textarea>
+        </label>
+      </div>
+
+      <div class="row2">
+        <label>Email (pang-internal lang — HINDI ipino-post sa Blogger)
+          <input id="f_email" type="email" placeholder="student@email.com" autocomplete="email" />
+        </label>
+        <label>Link sa LMS / ibang profile (optional)
+          <input id="f_lmsUrl" placeholder="https://…" inputmode="url" />
+        </label>
+      </div>
+
+      <div class="row2">
+        <label>Labels / Tags sa Blogger (hiwalay ng comma)
+          <input id="f_labels" placeholder="NCB, Batch 154, Passers" />
+        </label>
+        <label>Blogger Link (ilagay pagkatapos ma-post)
+          <input id="f_bloggerUrl" placeholder="https://…blogspot.com/…" inputmode="url" />
+        </label>
+      </div>
+
+      <div class="form-actions">
+        <button class="btn btn-primary" type="submit" id="btnSave">💾 I-save ang Profile</button>
+        <button class="btn btn-ghost" type="button" id="btnNew">➕ Bagong Profile</button>
+      </div>
+      <p class="hint small" id="saveMsg" role="status"></p>
+    </form>
+  </section>
+
+  <!-- ============ PREVIEW ============ -->
+  <section class="panel preview-panel" aria-labelledby="previewTitle">
+    <h2 id="previewTitle">👀 Live Preview (ganito sa Blogger)</h2>
+    <p class="hint">Habang nagta-type ka, nag-a-update ito agad.</p>
+    <div id="preview" class="preview-wrap"></div>
+
+    <div class="blogger-panel">
+      <h3>🌐 I-post sa Blogger</h3>
+
+      <div class="steps">
+        <h4>Ganito lang (copy-paste mode — puwede agad gamitin):</h4>
+        <ol>
+          <li>Pindutin ang <b>“Copy Blogger HTML”</b> sa baba.</li>
+          <li>Pindutin ang <b>“Buksan ang Blogger”</b> → <b>New Post</b>.</li>
+          <li>Sa Blogger editor, pindutin ang <b>✏️ pencil icon</b> (kaliwang itaas) → piliin ang <b>HTML view</b>.</li>
+          <li><b>Ctrl+V</b> (paste) sa editor, lagyan ng Title ang post.</li>
+          <li>Pindutin ang <b>Publish</b>. Tapos ibalik dito at i-mark as <i>Posted</i> + i-paste ang link.</li>
+        </ol>
+      </div>
+
+      <details class="settings">
+        <summary>⚙️ Blogger Settings (one-time setup ng IT — optional muna)</summary>
+        <p class="hint small">I-save lang ito sa browser na ito. Hindi ito ipinapadala kahit saan maliban sa Blogger mismo.
+        Gabay: <code>docs/BLOGGER-SETUP.md</code></p>
+        <label>Blog ID (mula sa Blogger — tingnan ang gabay)
+          <input id="s_blogId" placeholder="Hal. 1234567890123456789" />
+        </label>
+        <label>Access Token (mula sa Google OAuth — pang-1 oras lang per generate)
+          <input id="s_accessToken" placeholder="Isang mahabang token…" autocomplete="off" />
+        </label>
+        <label class="check"><input type="checkbox" id="s_isDraft" /> I-save muna bilang Draft sa Blogger (hindi agad public)</label>
+        <button class="btn btn-ghost" type="button" id="btnSaveSettings">💾 I-save ang Settings sa Browser</button>
+        <p class="hint small" id="settingsMsg" role="status"></p>
+      </details>
+
+      <div class="publish-actions">
+        <button class="btn btn-primary" type="button" id="btnCopyHtml">📋 Copy Blogger HTML</button>
+        <button class="btn btn-dark" type="button" id="btnDownloadHtml">⬇️ Download HTML File</button>
+        <a class="btn btn-ghost" href="https://www.blogger.com" target="_blank" rel="noopener">🌐 Buksan ang Blogger ↗</a>
+        <button class="btn btn-accent" type="button" id="btnPublishApi">🚀 Publish via Blogger API</button>
+      </div>
+      <p class="hint small" id="publishMsg" role="status"></p>
+      <p class="hint small">Walang Blog ID/Token? Walang problema — ang Copy/Download ay sapat na para makapag-post ngayon.</p>
+    </div>
+  </section>
+</main>
+
+<!-- ============ LIST ============ -->
+<section class="panel list-panel" aria-labelledby="listTitle">
+  <div class="list-head">
+    <h2 id="listTitle">📚 Mga Profile ng Students</h2>
+    <div class="list-tools">
+      <input id="search" type="search" placeholder="🔎 Mag-search ng pangalan…" />
+      <select id="filterProgram" aria-label="Filter by program">
+        <option value="">Lahat ng Program</option>
+        <option value="NCB">NCB</option><option value="CJB">CJB</option>
+        <option value="CFRS">CFRS</option><option value="CPS">CPS</option>
+        <option value="OTHER">Iba pa</option>
+      </select>
+      <select id="filterStatus" aria-label="Filter by status">
+        <option value="">Lahat ng Status</option>
+        <option value="draft">✏️ Draft</option>
+        <option value="ready">👍 Ready</option>
+        <option value="posted">🌐 Posted</option>
+      </select>
+    </div>
+  </div>
+  <div id="profileList" class="cards"></div>
+  <p class="hint" id="emptyMsg" hidden>Walang profile na nakita. Pindutin ang “Bagong Profile” o mag-Import ng CSV mula sa Google Sheets.</p>
+</section>
+
+<footer class="footer">
+  <p>ACTI Student Profile Maker · Data ay naka-save sa browser na ito (localStorage) · Gabay sa <code>PLAN.md</code> at <code>README.md</code></p>
+</footer>
+
+<!-- Help modal (simple, walang library) -->
+<div id="helpModal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+  <div class="modal-card">
+    <button class="modal-x" id="btnCloseHelp" type="button" aria-label="Isara">✕</button>
+    <h2 id="helpTitle">❓ Paano gamitin (3 steps lang)</h2>
+    <ol class="help-steps">
+      <li><b>Mag-fill ng form.</b> Pangalan, program, batch, bio, at photo link. Sa kanan, makikita mo agad ang live preview.</li>
+      <li><b>Kopyahin ang Blogger HTML.</b> Pindutin ang “Copy Blogger HTML”.</li>
+      <li><b>I-paste sa Blogger.</b> Buksan ang Blogger → New Post → pencil icon → HTML view → Paste → Publish.</li>
+    </ol>
+    <p><b>Maraming student?</b> Sa Google Sheets (<i>ACTI Control Center → passers</i>), i-download bilang CSV
+    (File → Download → CSV), tapos pindutin ang “Import CSV” dito. Awtomatikong gagawa ito ng draft profiles.</p>
+    <p><b>Na-save ba ang ginawa ko?</b> Oo — awtomatiko sa browser na ito. Gumamit ng <b>Backup (JSON)</b>
+    para may kopya ka sa computer. Huwag mag-clear ng browser data kung ayaw mawala ang hindi pa naka-backup.</p>
+    <p><b>Photo?</b> Ang photo-link ang ipo-post sa Blogger kaya dapat public ito (Drive “Anyone with the link”).
+    Ang direct upload dito ay pang-preview lang.</p>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
