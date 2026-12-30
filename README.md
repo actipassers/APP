@@ -3,6 +3,10 @@
 Sariling system na natin ito (**hindi na Blogger**). Ang design ng dating Blogger
 student page — mula sa PDF/code na ipinadala — ay dinala sa Control Center.
 
+🌐 **Live:** https://acti-control-center.vercel.app — ito ang permanenteng address na
+itinuturo ng lahat ng QR badges (huwag palitan ang domain/project name).
+Architecture review + desisyon: [`ARCHITECTURE.md`](ARCHITECTURE.md).
+
 📋 Buong plano: [`PLAN.md`](PLAN.md)
 
 ## Daloy ng paggamit (para sa staff — walang coding)

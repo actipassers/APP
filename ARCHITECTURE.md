@@ -71,7 +71,7 @@ Staff browser
 | # | Problema | Bakit delikado | Kalubhaan |
 |---|---|---|---|
 | 1 | **Data nasa localStorage ng isang browser lang** | Pag nag-clear ng browser, nagpalit ng PC, o nasira ang laptop — **ubos ang listahan** maliban kung may manual JSON backup. Bawat staff ay may **sariling hiwalay na kopya** — hindi sila nagsi-sync. | 🔴 Critical |
-| 2 | **QR ay nakaturo sa kasalukuyang URL** | Kapag lumipat tayo ng host/domain (hal. localhost → Vercel), **lahat ng na-print na QR badges ay mamamatay**. Dapat permanenteng URL muna bago mag-mass-print. | 🔴 Critical |
+| 2 | **QR ay nakaturo sa kasalukuyang URL** | Kapag lumipat tayo ng host/domain (hal. localhost → Vercel), **lahat ng na-print na QR badges ay mamamatay**. Dapat permanenteng URL muna bago mag-mass-print. | 🔴 Critical → 🟢 **Naayos 2026-12-30** (live na sa `acti-control-center.vercel.app`) |
 | 3 | **Walang login/auth** | Sino mang may link ng site ay makakapasok sa admin at makakakita ng passwords (naka-plain text sa browser). Ang profile password ay **screen lock lang, hindi totoong security**. | 🔴 Critical |
 | 4 | **Photos = Drive public links** | Kapag binago ng may-ari ang sharing ng Drive folder, mawawala ang mga picture. Depende sa setting na hindi natin kontrolado sa app. | 🟡 Medium |
 | 5 | **Sheets import depende sa sharing setting** | “Anyone with the link → Viewer” dapat laging naka-on; `.xlsx` files ay kailangang i-convert muna sa Google Sheet. May malinaw namang error message pag pumalya. | 🟡 Medium |
@@ -116,15 +116,29 @@ ang makakapasok**.
 
 | Step | Gagawin | Bakit | Decision na kailangan |
 |---|---|---|---|
-| **1** | **I-deploy sa Vercel** (permanenteng URL, hal. `acti.vercel.app` o sariling domain) | I-lock ang QR target **bago** mag-print ng kahit anong badge | Go / hindi; anong domain name? |
+| **1** | **I-deploy sa Vercel** (permanenteng URL, hal. `acti.vercel.app` o sariling domain) | I-lock ang QR target **bago** mag-print ng kahit anong badge | ✅ **DONE 2026-12-30:** live sa **https://acti-control-center.vercel.app** (production deployment `dpl_Hzv7HVGUptANHvcCH5cSjj15QD8h` mula sa `arena/43d3ff43-app`). ⚠️ Ang arena branch ay **hindi** auto-deploy sa production (ang `main` ang auto) — bawat code update ay kailangang i-redeploy sa production, o i-merge sa `main`. |
 | **2** | **I-run ang SQL** sa Supabase `ACTIAPP` (`supabase/student_profiles.sql`, one-time) | Gawin ang totoong database table | Go — kayo bilang IT ang magra-run, o i-guide ko kayo step-by-step |
 | **3** | **Ikonekta ang app sa Supabase** — staff login + save/load ng students sa DB | Mawala ang “isang browser lang ang data” na panganib; lahat ng staff iisa ang nakikita | Sino ang mga staff na dapat magkaroon ng login? (may 3 staff records na sa ACTIAPP) |
 | **4** | **Passwords hashed sa server**; public page via RLS (passed + not-deleted lang ang nababasa) | Totoong security; bumagsak/nabura ay hindi mabubuksan kahit i-URL hulaan | Go (automatic na kasama sa design ng SQL) |
-| **5** | **Desisyon sa pictures:** manatiling Drive links, o lipat sa Supabase Storage | Drive = simple, libre, pero depende sa sharing ng may-ari. Storage = kontrolado, may gastos sa oras | Pili: A) Drive muna · B) Supabase Storage |
+| **5** | **Desisyon sa pictures:** manatiling Drive links, o lipat sa Supabase Storage | Drive = simple, libre, pero depende sa sharing ng may-ari. Storage = kontrolado, may gastos sa oras | ✅ **Desisyon (2026-12-30): A) Drive links lang.** Hindi muna Supabase Storage. |
 | **6** | **Backup routine** hanggang live ang DB: regular na Excel Database + JSON backup download | Proteksyon habang nasa Phase 1 pa lang | Sino ang magba-backup at gaano kadalas? |
 | **7** | **Dry-run sa totoong listahan** — isang batch munang i-import, i-scan ang QR gamit ang phone, i-check ang profile | Patunay bago ang mass printing | Kailan? Aling batch ang pang-dry-run? |
 
-**Inirerekomenda kong pagkakasunod:** Step 1 → 2 → 3/4 (isang trabahuan) → 7 (dry-run)
+**Desisyon ng user (2026-12-30):**
+- 🖼️ **Pictures: Drive links lang** (Step 5 = A). Walang Supabase Storage.
+- 🔐 **Student login/accounts: HOLD.** Walang sign-up o login ang students — mananatili
+  ang QR scan + profile password (gaya ng dati). Ang dating portal na may student login
+  ang dating nakalagay sa production URL na ito; pinalitan ito ng app na ito noong
+  2026-12-30. Naka-keep pa ang code ng luma sa branch `arena/2b0bd397-app`
+  (production deployment `dpl_BE3j17B5tx3PnkNtP3TJyNYubKHh`) at puwedeng ibalik kung kailangan.
+- 🚀 **Step 1 (Vercel permanent URL): DONE** — https://acti-control-center.vercel.app
+- ⏭️ **Next:** Steps 2–4 (SQL + staff login + DB sync) — pag sinabing “go”, saka lang gagawin.
+  ⚠️ Hanggang hindi pa naka-connect sa Supabase, ang laman ng profile ay manggagaling sa
+  **browser ng nag-i-import** — kaya **huwag munang mamahagi ng printed QR badges**;
+  ang QR ay bubuksan lang ang site, pero “Profile Not Available” ang makikita sa ibang
+  device/browser na walang laman ang localStorage.
+
+**Inirerekomenda kong pagkakasunod:** Step 1 ✅ → 2 → 3/4 (isang trabahuan) → 7 (dry-run)
 → saka lang mag-mass-print ng badges. Ang Step 5 puwedeng ipagpaliban.
 
 ---
