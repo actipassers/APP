@@ -60,7 +60,8 @@
         <label class="btn file-btn">♻️ Restore
           <input id="restoreInput" type="file" accept=".json,application/json" hidden />
         </label>
-        <button id="btnExportCsv" class="btn" type="button">⬇️ Export List</button>
+        <button id="btnExcelDb" class="btn btn-accent" type="button">📊 Excel Database (.xlsx)</button>
+        <button id="btnExportCsv" class="btn" type="button">⬇️ Export List (CSV)</button>
       </div>
     </header>
 
@@ -102,7 +103,7 @@
         <table class="cc-table">
           <thead><tr>
             <th>Student</th><th>Program</th><th>Address (para sa QR)</th><th>Result</th>
-            <th>Cert. / Membership No.</th><th>Grade</th><th>Picture</th><th>Password</th><th>QR</th><th>Actions</th>
+            <th>Cert. / Membership No.</th><th>Grade</th><th>Picture</th><th>Password</th><th>Page URL + QR</th><th>Actions</th>
           </tr></thead>
           <tbody id="studentRows"></tbody>
         </table>
@@ -169,11 +170,12 @@
         </div>
         <label>📷 Picture Link (Google Drive — awtomatikong aayusin ang link dito)
           <input id="f_photoUrl" placeholder="I-paste ang Drive photo link dito…" inputmode="url" />
-          <span class="hint small" id="driveHint">Sa Drive: right-click photo → Share → “Anyone with the link can view”, tapos copy link.</span>
+          <span class="hint small" id="driveHint">Sa Drive: ilagay ang photo sa folder na <b>ACTI Student Pages / Program / Batch / Apelyido, Pangalan</b> (makikita sa Page URL box sa baba), i-share bilang “Anyone with the link can view”, tapos i-paste ang link dito.</span>
         </label>
         <label class="upload-box">📷 O mag-upload ng picture mula sa computer (pang-preview muna)
           <input id="f_photoFile" type="file" accept="image/*" />
         </label>
+        <div id="formMeta" aria-live="polite"></div>
         <div class="form-actions">
           <button class="btn btn-primary" type="submit">💾 I-save ang Student</button>
           <button class="btn" type="button" id="btnNew">➕ Bagong Student</button>

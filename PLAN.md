@@ -49,6 +49,23 @@ ng Drive pictures, mahirap i-delete ang bumagsak, at walang address para sa QR.
 student ay makikita sa Membership Information tab at sa QR card. (Kung iba ang ibig
 sabihin niyo dito, sabihin lang at aayusin natin.)
 
+**Pages muna bago QR (oo, tama iyon):** bawat student ay may sariling **Page URL**
+na iba-iba — `#/pages/<program>/<batch>/<pangalan>` (hal.
+`#/pages/ncb/batch-154/juan-dela-cruz`). Ang **QR ay magtuturo sa page URL na iyon**,
+hindi sa/random link. Lahat ng gagawan ng page ay gagawan din ng QR.
+Ang profile page ay **all-teal at professional** ang design
+(teal header band, teal tabs/buttons/tables, cert logo, verified badge).
+
+**Drive (per Program → per Batch):** ang mga photo/file ay nakaayos sa Drive bilang
+`ACTI Student Pages / <Program> / <Batch> / <Apelyido, Pangalan> / <photo file>`.
+Ipinapakita ng system ang eksaktong path at photo filename para consistent —
+ang staff pa rin ang naglalagay ng file sa Drive (hindi gumagalaw ang system sa Drive niyo).
+
+**Excel database:** may **Download Excel Database (.xlsx)** — Summary (Program × Batch),
+Database_All, at sheet per program, kasama ang Page URL, QR token, result, address,
+Cert. No., grade, at Drive folder path. Ito ang nagsisilbing portable database/backup
+na puwedeng buksan at i-edit sa Excel/Sheets.
+
 ## 3. Ano ang nasa Control Center ngayon (Phase 1 — tapos na)
 
 - [x] **Dashboard stats:** total, pumasa, bumagsak, wala pang result, may picture, may password

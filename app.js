@@ -99,6 +99,59 @@ function validUntil(iso) {
   return d.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
 }
 
+/* ---------- Page URL (per student) + Drive folder (per Program / per Batch) ----------
+   Pages muna bago QR: bawat student ay may sariling page URL, at ang QR ang
+   magtuturo sa page na iyon. Halimbawang URL path:
+     pages/ncb/batch-154/juan-dela-cruz
+   Sa Drive, ang ayos na sinusunod natin:
+     ACTI Student Pages / NCB / Batch 154 / Dela Cruz, Juan / <photo>        */
+function slugify(text) {
+  return String(text || "")
+    .replace(/\(demo\)/gi, "")
+    .toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "")
+    .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "student";
+}
+function basePageSlug(s) {
+  const code = slugify(s.programCode && s.programCode !== "OTHER" ? s.programCode : (s.programOther || "program"));
+  return `${code}/${slugify(s.batch || "no-batch")}/${slugify(s.fullName || "student")}`;
+}
+function ensureUniqueSlug(slug, excludeId) {
+  const taken = new Set(students.filter((x) => x.id !== excludeId && x.pageSlug).map((x) => x.pageSlug));
+  if (!taken.has(slug)) return slug;
+  let n = 2;
+  while (taken.has(`${slug}-${n}`)) n++;
+  return `${slug}-${n}`;
+}
+function computePageSlug(s) { return ensureUniqueSlug(basePageSlug(s), s.id); }
+function migrateSlugs() {
+  // Bigyan ng pageSlug ang mga lumang record na wala pa (gawa bago ang feature na ito).
+  let changed = false;
+  students.forEach((s) => {
+    if (!s.pageSlug) { s.pageSlug = computePageSlug(s); changed = true; }
+  });
+  if (changed) { try { saveStudents(); } catch { /* demos pa lang */ } }
+}
+function cleanNameParts(fullName) {
+  return String(fullName || "").replace(/\(demo\)/gi, "").trim().split(/\s+/).filter(Boolean);
+}
+function driveFolderPath(s) {
+  const prog = programInfo(s);
+  const progLabel = prog.code === "OTHER" ? prog.name : `${prog.code} — ${prog.name}`;
+  const batch = (s.batch || "No Batch").trim();
+  const parts = cleanNameParts(s.fullName);
+  const last = parts[parts.length - 1] || "";
+  const rest = parts.slice(0, -1).join(" ");
+  const studentFolder = rest ? `${last}, ${rest}` : last;
+  return `ACTI Student Pages / ${progLabel} / ${batch} / ${studentFolder}`;
+}
+function expectedPhotoName(s) {
+  const parts = cleanNameParts(s.fullName);
+  const last = parts[parts.length - 1] || "student";
+  const first = parts[0] || "student";
+  const code = (s.programCode || "program").toLowerCase();
+  return `${code}_${slugify(s.batch || "no-batch")}_${slugify(last)}-${slugify(first)}.jpg`;
+}
+
 /* ---------- Demo data (pansubok — burahin pag totoong list na) ---------- */
 function demoStudents() {
   const t = () => newToken();
@@ -125,6 +178,7 @@ function demoStudents() {
 }
 let students = loadStudents();
 if (!students) { students = demoStudents(); saveStudents(); }
+migrateSlugs();
 const activeStudents = () => students.filter((s) => !s.deletedAt);
 const trashedStudents = () => students.filter((s) => s.deletedAt);
 
@@ -132,8 +186,22 @@ const trashedStudents = () => students.filter((s) => s.deletedAt);
 function profileMarkup(s) {
   const prog = programInfo(s);
   const photo = s.photoDataUrl || s.photoUrl;
+  const institute = {
+    NCB: "National Certified Bookkeepers Institute, Inc. (NCBI)",
+    CJB: "National Certified Bookkeepers Institute, Inc. (NCBI)",
+    CFRS: "Institute of Accounting Technologists, Inc. (IAT)",
+    CPS: "Institute of Accounting Technologists, Inc. (IAT)",
+  }[prog.code] || "ACTI";
   return `
   <div class="sp-page" data-profile>
+    <div class="sp-band">
+      <div class="sp-band-logo">A</div>
+      <div class="sp-band-text">
+        <strong>ACTI Student Profile</strong>
+        <span>${esc(institute)}</span>
+      </div>
+      <span class="sp-band-check">✔ Verified</span>
+    </div>
     <div class="sp-tabs">
       <button type="button" class="sp-tab active" data-tab="member">Member Profile</button>
       <button type="button" class="sp-tab" data-tab="membership">Membership Information</button>
@@ -141,6 +209,8 @@ function profileMarkup(s) {
     <section class="sp-panel active" data-panel="member">
       ${photo ? `<img class="sp-photo" src="${esc(photo)}" alt="${esc(s.fullName)}" />`
               : `<div class="sp-photo-ph">${esc(initials(s.fullName))}</div>`}
+      <h2 class="sp-name">${esc(s.fullName)}</h2>
+      <p class="sp-sub">${esc(prog.name)}${s.batch ? " · " + esc(s.batch) : ""}</p>
       <table class="sp-table">
         <tr><td>MEMBERSHIP STATUS:</td><td>${esc(s.membershipStatus || "Pending")}</td></tr>
         <tr><td>SINCE:</td><td>${fmtDate(s.dateOfMembership)}</td></tr>
@@ -160,6 +230,7 @@ function profileMarkup(s) {
       </table>
       <p class="sp-validity">Valid for two (2) years from the date of membership or renewal.</p>
     </section>
+    <p class="sp-pagefoot">Verified through the official ACTI QR code · ${esc(prog.name)}${s.batch ? " · " + esc(s.batch) : ""}</p>
     <div class="sp-overlay" data-overlay>
       <div class="sp-modal-box" data-modal-box>
         <h3 data-modal-title>Enter Password</h3>
@@ -214,11 +285,11 @@ function bindProfile(container, s) {
       if (attempts >= 3) {
         locked = true;
         msg.textContent = "Too many failed attempts. Please try again later.";
-        msg.style.color = "#b91c1c";
+        msg.style.color = "#0f766e"; msg.style.fontWeight = "700";
         setTimeout(() => { locked = false; attempts = 0; }, 60000);
       } else {
         msg.textContent = `Incorrect password. You have ${3 - attempts} attempt(s) left.`;
-        msg.style.color = "#b91c1c";
+        msg.style.color = "#0f766e"; msg.style.fontWeight = "700";
       }
       input.value = "";
     }
@@ -239,11 +310,14 @@ function bindProfile(container, s) {
 
 /* ---------- QR ---------- */
 function profileLink(s) {
+  // Pages muna: ang QR ay magtuturo sa PAGE URL ng student (maganda at madaling basahin).
+  // Fallback sa token link kung wala pang page slug.
   const base = location.origin && location.origin !== "null"
     ? location.origin + location.pathname
     : location.pathname;
-  return base + "#/p/" + (s.qrToken || s.id);
+  return s.pageSlug ? `${base}#/pages/${s.pageSlug}` : `${base}#/p/${s.qrToken || s.id}`;
 }
+function pagePath(s) { return s.pageSlug ? `#/pages/${s.pageSlug}` : `#/p/${s.qrToken || s.id}`; }
 function drawQR(el, text) {
   // Gamit ang vendored QRCode library: new QRCode(element, {text, width, height, useSVG})
   if (typeof QRCode !== "function" || !el) return false;
@@ -282,12 +356,14 @@ function renderStats() {
     pending: a.filter((s) => s.examResult !== "passed" && s.examResult !== "failed").length,
     photo: a.filter((s) => s.photoUrl || s.photoDataUrl).length,
     password: a.filter((s) => s.password).length,
+    pageQr: a.filter((s) => s.pageSlug && s.qrToken).length,
   };
   $("dashboard").innerHTML = [
     ["", c.total, "Total Students (exam list)"],
     ["green", c.passed, "✅ Pumasa"],
     ["red", c.failed, "❌ Bumagsak (buburahin)"],
     ["amber", c.pending, "⏳ Wala pang result"],
+    ["", c.pageQr, "May Page + QR"],
     ["", c.photo, "May Picture"],
     ["", c.password, "May Password"],
   ].map(([cls, n, label]) => `<div class="stat ${cls}"><b>${n}</b><span>${label}</span></div>`).join("");
@@ -327,7 +403,8 @@ function renderTable() {
       <td>${esc(s.finalGrade || "—")}</td>
       <td>${photo ? '<span class="pw-yes">✔ Meron</span>' : '<span class="pw-no">Wala pa</span>'}</td>
       <td>${s.password ? '<span class="pw-yes">✔ Meron</span>' : '<span class="pw-no">Wala pa</span>'}</td>
-      <td><button class="btn" data-act="qr" data-id="${s.id}" type="button">▦ QR</button></td>
+      <td><span class="page-url">${esc(s.pageSlug ? "#/pages/" + s.pageSlug : "— wala pang page —")}</span><br/>
+          <button class="btn btn-primary" data-act="qr" data-id="${s.id}" type="button">▦ Page + QR</button></td>
       <td><div class="row-actions">
         <button class="btn btn-primary" data-act="view" data-id="${s.id}" type="button">👀 Profile</button>
         <button class="btn" data-act="edit" data-id="${s.id}" type="button">✏️ Edit</button>
@@ -364,6 +441,7 @@ function readForm() {
   return {
     id: $("f_id").value || uid(),
     qrToken: $("f_id").dataset.token || newToken(),
+    pageSlug: $("f_id").dataset.slug || "",
     fullName: $("f_fullName").value.trim(),
     programCode: $("f_programCode").value,
     programOther: $("f_programOther").value.trim(),
@@ -385,8 +463,23 @@ function currentFormStudent() {
   const s = readForm();
   return s.fullName ? s : (previewStudent || s);
 }
+function renderFormMeta(s) {
+  // Ipakita ang page URL + Drive folder (per Program / per Batch) base sa form.
+  const el = $("formMeta");
+  if (!el) return;
+  if (!s.fullName) { el.innerHTML = ""; return; }
+  const slug = s.pageSlug || computePageSlug(s);
+  el.innerHTML = `
+    <div class="meta-grid">
+      <div><span>🔗 Page URL ng student</span><code>#/pages/${esc(slug)}</code></div>
+      <div><span>📁 Drive folder (per Program → per Batch)</span><code>${esc(driveFolderPath(s))}</code></div>
+      <div><span>📷 Pangalan ng photo file sa Drive</span><code>${esc(expectedPhotoName(s))}</code></div>
+      <div><span>▦ QR</span><code>Gagawan ng QR na ang laman ay ang page URL sa itaas</code></div>
+    </div>`;
+}
 function renderAdminPreview() {
   const s = currentFormStudent();
+  renderFormMeta(s);
   const box = $("adminPreview");
   if (!s.fullName && !s.address) {
     box.innerHTML = '<div class="sp-notice"><h2>Profile Preview</h2><p>Mag-type sa form… dito lilitaw ang profile na kamukha ng dating Blogger page.</p></div>';
@@ -397,7 +490,7 @@ function renderAdminPreview() {
 }
 function resetForm() {
   $("studentForm").reset();
-  $("f_id").value = ""; $("f_id").dataset.token = "";
+  $("f_id").value = ""; $("f_id").dataset.token = ""; $("f_id").dataset.slug = "";
   $("f_photoFile").dataset.dataUrl = "";
   $("f_examResult").value = "pending";
   $("f_membershipStatus").value = "Pending";
@@ -407,7 +500,7 @@ function resetForm() {
   renderAdminPreview();
 }
 function fillForm(s) {
-  $("f_id").value = s.id; $("f_id").dataset.token = s.qrToken || "";
+  $("f_id").value = s.id; $("f_id").dataset.token = s.qrToken || ""; $("f_id").dataset.slug = s.pageSlug || "";
   $("f_fullName").value = s.fullName || "";
   $("f_programCode").value = s.programCode || "NCB";
   $("f_programOther").value = s.programOther || "";
@@ -440,15 +533,21 @@ $("studentForm").addEventListener("submit", (e) => {
   if (s.examResult === "passed" && s.membershipNumber && !s.password) {
     s.password = generatePassword(s.fullName, s.membershipNumber);
   }
+  // Page URL: gawin kung wala pa, o ayusin kung nagbago ang pangalan/program/batch.
+  // (Kung may -2/-3 suffix dahil kapangalan, mananatili iyon hangga't hindi nagbabago ang base.)
+  const desiredBase = basePageSlug(s);
+  if (!s.pageSlug || !s.pageSlug.startsWith(desiredBase)) {
+    s.pageSlug = computePageSlug(s);
+  }
   const idx = students.findIndex((x) => x.id === s.id);
   if (idx >= 0) students[idx] = { ...students[idx], ...s, demo: false };
   else students.unshift({ ...s, deletedAt: null, demo: false });
   saveStudents();
   previewStudent = students.find((x) => x.id === s.id);
-  $("f_id").value = previewStudent.id; $("f_id").dataset.token = previewStudent.qrToken || "";
+  $("f_id").value = previewStudent.id; $("f_id").dataset.token = previewStudent.qrToken || ""; $("f_id").dataset.slug = previewStudent.pageSlug || "";
   $("f_password").value = previewStudent.password || "";
   $("f_photoUrl").value = previewStudent.photoUrl || "";
-  $("saveMsg").textContent = `✅ Na-save si ${s.fullName}.${s.password ? " Password: " + s.password : ""} Pindutin ang ▦ QR para sa QR card.`;
+  $("saveMsg").textContent = `✅ Na-save si ${s.fullName}. Page: #/pages/${s.pageSlug}${s.password ? " · Password: " + s.password : ""} Pindutin ang ▦ QR para sa QR card.`;
   renderAll();
 });
 $("btnNew").addEventListener("click", resetForm);
@@ -572,6 +671,7 @@ $("csvInput").addEventListener("change", async (e) => {
   const iPhoto = col(["photo_url", "drive_link", "picture_link", "photo"]);
   const iDate = col(["date_of_membership", "since", "membership_date"]);
   const iPw = col(["password"]);
+  const iSlug = col(["page_slug", "page_url", "slug"]);
 
   let added = 0;
   for (const r of rows.slice(1)) {
@@ -584,8 +684,9 @@ $("csvInput").addEventListener("change", async (e) => {
     const photoUrl = iPhoto >= 0 ? convertDriveLink(r[iPhoto] || "").url : "";
     let pw = iPw >= 0 ? (r[iPw] || "").trim() : "";
     if (!pw && result === "passed") pw = generatePassword(name, certNo);
-    students.unshift({
-      id: uid(), qrToken: newToken(), demo: false, deletedAt: null,
+    const newId = uid();
+    const imported = {
+      id: newId, qrToken: newToken(), demo: false, deletedAt: null,
       fullName: name,
       programCode: PROGRAMS[code] ? code : "OTHER",
       programOther: PROGRAMS[code] ? "" : rawProg,
@@ -599,7 +700,12 @@ $("csvInput").addEventListener("change", async (e) => {
       membershipStatus: result === "passed" ? "In Good Standing" : "Pending",
       password: pw,
       photoUrl, photoDataUrl: "",
-    });
+    };
+    // Page muna: gawan ng page URL (o gamitin ang page_slug mula sa Excel kung meron)
+    const rawSlug = iSlug >= 0 ? String((r[iSlug] || "")).trim() : "";
+    const slugFromFile = rawSlug.replace(/^.*#\/pages\//, "").replace(/^\//, "");
+    imported.pageSlug = slugFromFile ? ensureUniqueSlug(slugFromFile, imported.id) : computePageSlug(imported);
+    students.unshift(imported);
     added++;
   }
   saveStudents(); renderAll();
@@ -609,6 +715,166 @@ $("csvInput").addEventListener("change", async (e) => {
   e.target.value = "";
 });
 
+/* XLSX START — Excel database writer (totoong .xlsx, walang library) */
+const _crcTable = (() => {
+  const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+    t[n] = c >>> 0;
+  }
+  return t;
+})();
+function crc32(bytes) {
+  let crc = 0xFFFFFFFF;
+  for (let i = 0; i < bytes.length; i++) crc = _crcTable[(crc ^ bytes[i]) & 0xFF] ^ (crc >>> 8);
+  return (crc ^ 0xFFFFFFFF) >>> 0;
+}
+function zipStoredBlob(files) {
+  const enc = new TextEncoder();
+  const parts = [], central = [];
+  let offset = 0;
+  for (const f of files) {
+    const data = typeof f.content === "string" ? enc.encode(f.content) : f.content;
+    const nameBytes = enc.encode(f.name);
+    const crc = crc32(data);
+    const lh = new DataView(new ArrayBuffer(30));
+    lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true);
+    lh.setUint16(8, 0, true); lh.setUint16(10, 0, true); lh.setUint16(12, 0, true);
+    lh.setUint32(14, crc, true); lh.setUint32(18, data.length, true); lh.setUint32(22, data.length, true);
+    lh.setUint16(26, nameBytes.length, true); lh.setUint16(28, 0, true);
+    const ch = new DataView(new ArrayBuffer(46));
+    ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true);
+    ch.setUint16(8, 0x0800, true); ch.setUint16(10, 0, true); ch.setUint16(12, 0, true); ch.setUint16(14, 0, true);
+    ch.setUint32(16, crc, true); ch.setUint32(20, data.length, true); ch.setUint32(24, data.length, true);
+    ch.setUint16(28, nameBytes.length, true); ch.setUint32(42, offset, true);
+    parts.push(new Uint8Array(lh.buffer), nameBytes, data);
+    central.push(new Uint8Array(ch.buffer), nameBytes);
+    offset += 30 + nameBytes.length + data.length;
+  }
+  const centralSize = central.reduce((a, b) => a + b.length, 0);
+  const end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true);
+  end.setUint16(8, files.length, true); end.setUint16(10, files.length, true);
+  end.setUint32(12, centralSize, true); end.setUint32(16, offset, true);
+  return new Blob([...parts, ...central, new Uint8Array(end.buffer)],
+    { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+}
+function xlsxEsc(s) {
+  return String(s ?? "").replace(/[<>&"']/g, (c) =>
+    ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;", "'": "&apos;" }[c]));
+}
+function colLetters(n) {
+  let s = "";
+  while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); }
+  return s;
+}
+function sheetXml(rows, widths) {
+  const cols = widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join("");
+  const body = rows.map((row, ri) => {
+    const style = ri === 0 ? ' s="1"' : (ri % 2 === 0 ? ' s="2"' : "");
+    const cells = row.map((v, ci) => {
+      const ref = `${colLetters(ci + 1)}${ri + 1}`;
+      if (typeof v === "number") return `<c r="${ref}"${style}><v>${v}</v></c>`;
+      return `<c r="${ref}" t="inlineStr"${style}><is><t xml:space="preserve">${xlsxEsc(v)}</t></is></c>`;
+    }).join("");
+    return `<row r="${ri + 1}">${cells}</row>`;
+  }).join("");
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n` +
+    `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">` +
+    `<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>` +
+    `<cols>${cols}</cols><sheetData>${body}</sheetData></worksheet>`;
+}
+const EXCEL_HEADERS = ["Page URL", "QR Token", "Full Name", "Program Code", "Program Name", "Batch",
+  "Exam Result (passed/failed/pending)", "Address", "Email", "Membership / Cert No.", "Final Grade",
+  "Date of Membership", "Valid Until", "Membership Status", "Password (internal — private)",
+  "Photo URL", "Drive Folder (per Program/Batch)", "Expected Photo Filename", "Status in System"];
+const EXCEL_WIDTHS = [38, 38, 26, 13, 30, 13, 20, 38, 24, 20, 12, 16, 14, 17, 18, 42, 52, 34, 15];
+function excelRow(s) {
+  const prog = programInfo(s);
+  return [
+    pagePath(s), s.qrToken || "", s.fullName || "", prog.code, prog.name, s.batch || "",
+    s.examResult || "pending", s.address || "", s.email || "", s.membershipNumber || "",
+    s.finalGrade || "", s.dateOfMembership || "", s.dateOfMembership ? validUntil(s.dateOfMembership) : "",
+    s.membershipStatus || "", s.password || "", s.photoUrl || "",
+    driveFolderPath(s), expectedPhotoName(s), s.deletedAt ? "Nasa Basura" : "Aktibo",
+  ];
+}
+function buildExcelBlob(list) {
+  // Summary per Program + Batch (aktibo lang ang binibilang)
+  const groups = {};
+  list.filter((s) => !s.deletedAt).forEach((s) => {
+    const key = `${programInfo(s).code}\n${s.batch || "(walang batch)"}`;
+    const g = groups[key] || (groups[key] = { program: programInfo(s).code, batch: s.batch || "(walang batch)", total: 0, passed: 0, failed: 0, pending: 0, photo: 0, password: 0 });
+    g.total++;
+    if (s.examResult === "passed") g.passed++; else if (s.examResult === "failed") g.failed++; else g.pending++;
+    if (s.photoUrl || s.photoDataUrl) g.photo++;
+    if (s.password) g.password++;
+  });
+  const summaryRows = [["Program", "Batch", "Total", "Pumasa", "Bumagsak", "Wala pang Result", "May Picture", "May Password"]];
+  Object.values(groups).sort((a, b) => (a.program + a.batch).localeCompare(b.program + b.batch))
+    .forEach((g) => summaryRows.push([g.program, g.batch, g.total, g.passed, g.failed, g.pending, g.photo, g.password]));
+
+  const sheets = [
+    { name: "Summary", rows: summaryRows, widths: [14, 16, 10, 10, 11, 17, 13, 14] },
+    { name: "Database_All", rows: [EXCEL_HEADERS, ...list.map(excelRow)], widths: EXCEL_WIDTHS },
+  ];
+  const codes = [...new Set(list.map((s) => programInfo(s).code))].sort();
+  codes.forEach((code) => {
+    const rows = [EXCEL_HEADERS, ...list.filter((s) => programInfo(s).code === code).map(excelRow)];
+    sheets.push({ name: code === "OTHER" ? "Other" : code, rows, widths: EXCEL_WIDTHS });
+  });
+
+  const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+<fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font></fonts>
+<fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF0D9488"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE6FFFA"/><bgColor indexed="64"/></patternFill></fill></fills>
+<borders count="2"><border/><border><left style="thin"><color rgb="FFD9E2EC"/></left><right style="thin"><color rgb="FFD9E2EC"/></right><top style="thin"><color rgb="FFD9E2EC"/></top><bottom style="thin"><color rgb="FFD9E2EC"/></bottom></border></borders>
+<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+<cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/><xf numFmtId="0" fontId="0" fillId="3" borderId="1" xfId="0" applyFill="1" applyBorder="1"/></cellXfs>
+<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
+</styleSheet>`;
+
+  const sheetListXml = sheets.map((sh, i) =>
+    `<sheet name="${xlsxEsc(sh.name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join("");
+  const workbook = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n` +
+    `<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">` +
+    `<sheets>${sheetListXml}</sheets></workbook>`;
+  const rels = sheets.map((_, i) =>
+    `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join("") +
+    `<Relationship Id="rId${sheets.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>`;
+  const overrides = sheets.map((_, i) =>
+    `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("");
+  const contentTypes = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n` +
+    `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">` +
+    `<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>` +
+    `<Default Extension="xml" ContentType="application/xml"/>` +
+    `<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>` +
+    `${overrides}<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`;
+  const rootRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n` +
+    `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">` +
+    `<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`;
+
+  return zipStoredBlob([
+    { name: "[Content_Types].xml", content: contentTypes },
+    { name: "_rels/.rels", content: rootRels },
+    { name: "xl/workbook.xml", content: workbook },
+    { name: "xl/_rels/workbook.xml.rels", content: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${rels}</Relationships>` },
+    { name: "xl/styles.xml", content: styles },
+    ...sheets.map((sh, i) => ({ name: `xl/worksheets/sheet${i + 1}.xml`, content: sheetXml(sh.rows, sh.widths) })),
+  ]);
+}
+function saveBlob(blob, filename) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+}
+/* XLSX END */
+
 /* ---------- Export / Backup / Restore ---------- */
 function download(filename, content, type) {
   const a = document.createElement("a");
@@ -616,14 +882,19 @@ function download(filename, content, type) {
   a.download = filename; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1500);
 }
+$("btnExcelDb").addEventListener("click", () => {
+  if (!students.length) { $("actionMsg").textContent = "ℹ️ Walang student sa database."; return; }
+  saveBlob(buildExcelBlob(students), "ACTI-Student-Database.xlsx");
+  $("actionMsg").textContent = `✅ Na-download ang Excel database (${students.length} student(s)): Summary + Database_All + sheet per program. Ingatan — may Password column ito.`;
+});
 $("btnExportCsv").addEventListener("click", () => {
-  const head = ["name", "program", "batch", "result", "address", "email", "membership_number", "final_grade", "date_of_membership", "photo_url", "password", "profile_link"];
+  const head = ["name", "program", "batch", "result", "address", "email", "membership_number", "final_grade", "date_of_membership", "photo_url", "password", "page_slug", "profile_link"];
   const q = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
   const lines = [head.join(",")];
   activeStudents().forEach((s) => lines.push([
     s.fullName, s.programCode === "OTHER" ? s.programOther : s.programCode, s.batch,
     s.examResult, s.address, s.email, s.membershipNumber, s.finalGrade,
-    s.dateOfMembership, s.photoUrl, s.password, profileLink(s),
+    s.dateOfMembership, s.photoUrl, s.password, s.pageSlug || "", profileLink(s),
   ].map(q).join(",")));
   download("acti-students-export.csv", lines.join("\n"), "text/csv");
   $("actionMsg").textContent = "✅ Na-export ang aktibong listahan (CSV) — puwedeng ibalik/kopyahin sa Google Sheets.";
@@ -665,7 +936,7 @@ $("btnCopyQrLink").addEventListener("click", async () => {
 });
 $("btnOpenProfile").addEventListener("click", () => {
   if (!qrStudent) return;
-  location.hash = "#/p/" + (qrStudent.qrToken || qrStudent.id);
+  location.hash = pagePath(qrStudent);
 });
 $("btnPrintQr").addEventListener("click", () => { if (qrStudent) printQrCards([qrStudent]); });
 $("btnPrintQrList").addEventListener("click", () => {
@@ -690,15 +961,20 @@ function printQrCards(list) {
   setTimeout(() => window.print(), 150);
 }
 
-/* ---------- Public profile routing (#/p/<token>) ---------- */
+/* ---------- Public profile routing ---------- */
 function route() {
-  const m = location.hash.match(/^#\/p\/(.+)$/);
+  // Bagong page URL:  #/pages/<program>/<batch>/<student>
+  // Luma (token):     #/p/<qrToken>   — gumagana pa rin para sa lumang QR cards
+  const mPage = location.hash.match(/^#\/pages\/(.+)$/);
+  const mTok = location.hash.match(/^#\/p\/(.+)$/);
   const admin = $("adminView"), pub = $("publicView");
-  if (!m) { pub.hidden = true; admin.hidden = false; renderAdminPreview(); return; }
-  const key = decodeURIComponent(m[1]);
-  const s = students.find((x) => x.qrToken === key) || students.find((x) => x.id === key);
+  if (!mPage && !mTok) { pub.hidden = true; admin.hidden = false; renderAdminPreview(); return; }
+  const key = decodeURIComponent((mPage || mTok)[1]);
+  const s = mPage
+    ? students.find((x) => x.pageSlug === key)
+    : (students.find((x) => x.qrToken === key) || students.find((x) => x.id === key));
   admin.hidden = true; pub.hidden = false;
-  $("publicVerifiedBadge").hidden = !(s && s.qrToken === key);
+  $("publicVerifiedBadge").hidden = !(s && (s.qrToken === key || s.pageSlug === key));
   const box = $("publicProfile");
   if (!s || s.deletedAt) {
     box.innerHTML = `<div class="sp-notice"><h2>Profile Not Available</h2>

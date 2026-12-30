@@ -13,6 +13,7 @@ create extension if not exists pgcrypto;
 create table if not exists public.student_profiles (
   id                  uuid primary key default gen_random_uuid(),
   qr_token            text not null unique default gen_random_uuid()::text,
+  page_slug           text unique,                         -- hal. 'ncb/batch-154/juan-dela-cruz' (page URL; QR ay dito nakaturo)
   full_name           text not null,
   program_code        text not null default 'OTHER',
   program_other       text,

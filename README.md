@@ -19,11 +19,36 @@ student page — mula sa PDF/code na ipinadala — ay dinala sa Control Center.
    awtomatikong aayusin dito), **Cert./Membership No.**, at **Final Grade**.
    Pindutin ang **🔑 Auto-generate** para sa password
    (formula niyo mismo: apelyido 3 letters + huling 3 ng Cert. No., hal. `Cru123`).
-5. Pindutin ang **▦ QR** sa tabi ng student → **Print QR Card** o **Copy Profile Link**.
-   Pag na-scan ang QR, bubukas ang profile page natin:
+5. **Pages muna bago QR:** bawat student ay may sariling **Page URL** —
+   hal. `#/pages/ncb/batch-154/juan-dela-cruz` (program / batch / pangalan).
+   Pindutin ang **▦ Page + QR** → ang QR ay magtuturo sa page URL na iyon.
+   Pag na-scan ang QR, bubukas ang profile page natin (all-teal, professional):
    **Member Profile** tab (picture, status, since, valid until) at
    **Membership Information** tab (cert logo, membership no., grade, address —
-   naka-lock ng password modal).
+   naka-lock ng password modal). Ang lumang `#/p/<token>` links ay gumagana pa rin.
+
+## 📊 Excel Database
+
+Pindutin ang **📊 Excel Database (.xlsx)** sa taas para ma-download ang buong
+database bilang Excel file: may **Summary** sheet (bawat Program × Batch),
+**Database_All** sheet (lahat ng student), at **isang sheet bawat program**
+(NCB, CJB, …). Kasama ang Page URL, QR Token, result, address, Cert. No.,
+grade, password, photo URL, at ang Drive folder path. Sample: [`data/ACTI-Student-Database-SAMPLE.xlsx`](data/ACTI-Student-Database-SAMPLE.xlsx).
+⚠️ May password column ang Excel — ingatan at huwag i-share nang basta-basta.
+
+## 📁 Drive folders (per Program → per Batch)
+
+Ang ayos na sinusunod natin sa Google Drive:
+
+```
+ACTI Student Pages / NCB — National Certified Bookkeeper / Batch 154 / Dela Cruz, Juan / <photo>
+```
+
+Sa Edit form, ipinapakita ng system ang eksaktong folder path at ang inaasahang
+pangalan ng photo file (hal. `ncb_batch-154_cruz-juan.jpg`) para consistent ang
+pag-save ng mga picture. Ang system ay **hindi** gumagalaw sa Drive niyo —
+binibigay lang nito ang tamang ayos/pangalan; ang staff ang maglalagay ng file
+at magse-share ng link (“Anyone with the link can view”).
 
 ## Saan naka-save ang data?
 
@@ -65,4 +90,5 @@ walang build command, output = project root.
 | `assets/qrcode.min.js` | QR generator (MIT, davidshimjs — tingnan ang `assets/QRCODE-LICENSE.txt`) |
 | `PLAN.md` | Plano ng buong project (Phase 1–4) |
 | `data/sample-exam-list.csv` | Halimbawang exam list para sa upload |
+| `data/ACTI-Student-Database-SAMPLE.xlsx` | Halimbawang Excel database (Summary + per-program sheets) |
 | `supabase/student_profiles.sql` | SQL para sa Phase 2 (Supabase) |

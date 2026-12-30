@@ -1,5 +1,5 @@
-name,program,batch,result,address,email,membership_number,final_grade,date_of_membership,photo_url
-Juan Dela Cruz,NCB,Batch 154,passed,"123 Rizal St., Brgy. Poblacion, Laya, Cordillera",juan@example.com,NCB-2026-00123,92%,2026-10-15,
-Maria Santos,CJB,Batch 154,passed,"456 Mabini Ave., Baguio City",maria@example.com,CJB-2026-00045,88%,2026-10-15,
-Pedro Lim,NCB,Batch 154,pending,"789 Luna St., La Trinidad, Benguet",pedro@example.com,,,
-Ana Reyes,CFRS,Batch 153,failed,"321 Session Rd., Baguio City",ana@example.com,,71%,
+name,program,batch,result,address,email,membership_number,final_grade,date_of_membership,photo_url,page_slug
+Juan Dela Cruz,NCB,Batch 154,passed,"123 Rizal St., Brgy. Poblacion, Laya, Cordillera",juan@example.com,NCB-2026-00123,92%,2026-10-15,,ncb/batch-154/juan-dela-cruz
+Maria Santos,CJB,Batch 154,passed,"456 Mabini Ave., Baguio City",maria@example.com,CJB-2026-00045,88%,2026-10-15,,
+Pedro Lim,NCB,Batch 154,pending,"789 Luna St., La Trinidad, Benguet",pedro@example.com,,,,,
+Ana Reyes,CFRS,Batch 153,failed,"321 Session Rd., Baguio City",ana@example.com,,71%,,,
